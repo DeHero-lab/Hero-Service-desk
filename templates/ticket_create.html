@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import render_field %}
+{% set active = 'create' %}
+{% block title %}Новая заявка · Hero Desk{% endblock %}
+{% block page_title %}Создание заявки{% endblock %}
+{% block page_subtitle %}Модульная форма · Макет: {{ layout.layout_name }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="/tickets" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Отмена
+  </a>
+  {% if user.role == 'admin' %}
+    <a href="/admin/builder?tab=layouts" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-grid-1x2 me-1"></i>Настроить форму
+    </a>
+  {% endif %}
+</div>
+
+<form method="post" action="/tickets/new" enctype="multipart/form-data">
+  <div class="sd-grid {{ layout.preset_class }}"
+       style="--sd-grid-cols: {{ layout.columns }}; --sd-grid-gap: {{ layout.gap }};">
+    {% for zone_name in ['top', 'main', 'sidebar', 'bottom'] %}
+      {% if layout.zones[zone_name] %}
+        <div class="sd-zone sd-zone-{{ zone_name }}">
+          {% for block in layout.zones[zone_name] %}
+            {% include block.template %}
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary px-4">
+      <i class="bi bi-send me-1"></i>Отправить заявку
+    </button>
+    <a href="/tickets" class="btn btn-outline-secondary">Отмена</a>
+  </div>
+</form>
+{% endblock %}

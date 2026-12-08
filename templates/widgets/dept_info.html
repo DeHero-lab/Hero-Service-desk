@@ -1,0 +1,46 @@
+<div class="sd-card p-4">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    {% if dept.photo_filename %}
+      <img src="/uploads/{{ dept.photo_filename }}" alt="{{ dept.name }}" class="rounded-3 object-fit-cover border" style="width:64px;height:64px;">
+    {% else %}
+      <div class="rounded-3 bg-primary-subtle text-primary d-grid" style="width:64px;height:64px;place-items:center;font-size:1.5rem;">
+        <i class="bi bi-diagram-3"></i>
+      </div>
+    {% endif %}
+    <div>
+      <h6 class="fw-bold mb-0">{{ block.title }}</h6>
+      <div class="small text-muted">Код: <code>{{ dept.code }}</code></div>
+    </div>
+  </div>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/departments/{{ dept.id }}/update" enctype="multipart/form-data">
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Фото / иконка отдела</label>
+      <input type="file" name="photo" accept="image/*" class="form-control form-control-sm">
+    </div>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Название отдела</label>
+      <input type="text" name="name" class="form-control form-control-sm" value="{{ dept.name }}" required>
+    </div>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Руководитель отдела</label>
+      <select name="manager_id" class="form-select form-select-sm">
+        <option value="">— Не назначен —</option>
+        {% for u in all_users if u.is_staff %}
+          <option value="{{ u.id }}" {% if dept.manager_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label small fw-semibold">Описание</label>
+      <textarea name="description" class="form-control form-control-sm" rows="2">{{ dept.description or '' }}</textarea>
+    </div>
+    <button type="submit" class="btn btn-sm btn-primary w-100">Сохранить профиль отдела</button>
+  </form>
+  {% else %}
+  <dl class="row small mb-0">
+    <dt class="col-5 text-muted">Руководитель</dt><dd class="col-7">{{ dept.manager.full_name if dept.manager else '—' }}</dd>
+    <dt class="col-5 text-muted">Описание</dt><dd class="col-7">{{ dept.description or '—' }}</dd>
+  </dl>
+  {% endif %}
+</div>

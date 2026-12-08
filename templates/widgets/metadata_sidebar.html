@@ -1,0 +1,126 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+
+  <dl class="row small mb-3">
+    <dt class="col-5 text-muted">Статус</dt>
+    <dd class="col-7">{{ status_badge(ticket.status_badge_class, ticket.status_label) }}</dd>
+
+    <dt class="col-5 text-muted">Тип заявки</dt>
+    <dd class="col-7">{{ ticket.type_name }}</dd>
+
+    <dt class="col-5 text-muted">Отдел</dt>
+    <dd class="col-7">{{ ticket.department.name if ticket.department else '—' }}</dd>
+
+    <dt class="col-5 text-muted">Исполнитель</dt>
+    <dd class="col-7">{{ ticket.assignee.full_name if ticket.assignee else 'не назначен' }}</dd>
+
+    <dt class="col-5 text-muted">Срок SLA</dt>
+    <dd class="col-7">
+      {% if ticket.sla_due_at %}
+        <span class="{{ 'text-danger fw-bold' if ticket.sla_breached else 'text-success fw-semibold' }}">
+          {{ ticket.sla_due_at|dt }}
+        </span>
+        {% if ticket.sla_breached %}
+          <span class="badge bg-danger ms-1">Просрочено</span>
+        {% endif %}
+      {% else %}
+        —
+      {% endif %}
+    </dd>
+
+    <dt class="col-5 text-muted">Обновлена</dt>
+    <dd class="col-7">{{ ticket.updated_at|ago }}</dd>
+
+    {% if ticket.resolved_at %}
+      <dt class="col-5 text-muted">Решена</dt>
+      <dd class="col-7">{{ ticket.resolved_at|dt }}</dd>
+    {% endif %}
+  </dl>
+
+  {% if available_transitions and perms.actions.get('action.ticket_transition', True) %}
+    <div class="border-top pt-3 mb-3">
+      <div class="small text-muted fw-semibold mb-2">Доступные переходы (Workflow)</div>
+      <div class="d-grid gap-2">
+        {% for tr in available_transitions %}
+          <form method="post" action="/tickets/{{ ticket.id }}/transition">
+            <input type="hidden" name="transition_id" value="{{ tr.id }}">
+            <button type="submit" class="btn btn-sm w-100 {{ tr.button_style or 'btn-outline-primary' }}">
+              {{ tr.name }} <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+  {% endif %}
+
+  {% if user.is_staff and (perms.actions.get('action.ticket_change_priority', True) or perms.actions.get('action.ticket_change_dept', True) or perms.actions.get('action.ticket_assign', True)) %}
+    <div class="border-top pt-3 mb-3">
+      <div class="small text-muted fw-semibold mb-2">Параметры обработки</div>
+      <form method="post" action="/tickets/{{ ticket.id }}/update-meta">
+        <div class="mb-2">
+          <label class="form-label small mb-1">Приоритет</label>
+          <select name="priority" class="form-select form-select-sm" {% if not perms.actions.get('action.ticket_change_priority', True) %}disabled{% endif %}>
+            {% for p in priorities %}
+              <option value="{{ p }}" {% if ticket.priority == p %}selected{% endif %}>
+                {{ priority_labels[p] }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1">Отдел</label>
+          <select name="department_id" class="form-select form-select-sm" {% if not perms.actions.get('action.ticket_change_dept', True) %}disabled{% endif %}>
+            <option value="">— Не выбран —</option>
+            {% for d in departments %}
+              <option value="{{ d.id }}" {% if ticket.department_id == d.id %}selected{% endif %}>
+                {{ d.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small mb-1">Исполнитель</label>
+          <select name="assignee_id" class="form-select form-select-sm" {% if not perms.actions.get('action.ticket_assign', True) %}disabled{% endif %}>
+            <option value="">— Не назначен —</option>
+            {% for s in staff_users %}
+              <option value="{{ s.id }}" {% if ticket.assignee_id == s.id %}selected{% endif %}>
+                {{ s.full_name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+          Применить изменения
+        </button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if ticket.is_resolved or ticket.is_closed %}
+    <div class="border-top pt-3">
+      <div class="small text-muted fw-semibold mb-2"><i class="bi bi-star-fill text-warning me-1"></i>Оценка качества (CSAT)</div>
+      {% if ticket.csat_rating %}
+        <div class="small">
+          Оценка: <strong class="text-warning">{{ '★' * ticket.csat_rating }}{{ '☆' * (5 - ticket.csat_rating) }}</strong> ({{ ticket.csat_rating }}/5)
+          {% if ticket.csat_comment %}<div class="text-muted mt-1">{{ ticket.csat_comment }}</div>{% endif %}
+        </div>
+      {% elif ticket.author_id == user.id or user.role == 'admin' %}
+        <form method="post" action="/tickets/{{ ticket.id }}/rate" class="small">
+          <select name="rating" class="form-select form-select-sm mb-2">
+            <option value="5">★★★★★ Отлично (5)</option>
+            <option value="4">★★★★ Хорошо (4)</option>
+            <option value="3">★★★ Нормально (3)</option>
+            <option value="2">★★ Плохо (2)</option>
+            <option value="1">★ Ужасно (1)</option>
+          </select>
+          <input type="text" name="comment" class="form-control form-control-sm mb-2" placeholder="Отзыв (необязательно)...">
+          <button type="submit" class="btn btn-sm btn-outline-warning w-100">Отправить оценку</button>
+        </form>
+      {% else %}
+        <div class="small text-muted">Ожидается оценка от автора заявки.</div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

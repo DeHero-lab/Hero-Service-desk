@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ticket_row %}
+{% set active = 'users' %}
+{% block title %}{{ profile.full_name }} · Карточка пользователя{% endblock %}
+{% block page_title %}{{ profile.full_name }}{% endblock %}
+{% block page_subtitle %}@{{ profile.username }} · {{ role_map.get(profile.role, profile.role_label) }}{% if profile.position %} · {{ profile.position }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="/users" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>К списку пользователей</a>
+  <div class="d-flex gap-2">
+    {% if user.role == 'admin' %}
+      {% if profile.role == 'admin' or profile.username == 'admin' %}
+        <span class="badge bg-danger-subtle text-danger d-flex align-items-center px-3">
+          <i class="bi bi-shield-lock-fill me-1"></i>Учётная запись администратора защищена (логин и пароль меняются только в «База данных (Мастер)»)
+        </span>
+      {% else %}
+        <button type="button" class="btn btn-sm btn-primary" id="btnToggleEdit" onclick="toggleUserEdit(true)">
+          <i class="bi bi-pencil-square me-1"></i>Редактировать
+        </button>
+        <a href="/admin/builder/permissions/edit?subject_type=user&subject_value={{ profile.id }}" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-shield-lock me-1"></i>Редактировать права
+        </a>
+      {% endif %}
+    {% endif %}
+    <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#helpModal">
+      <i class="bi bi-question-circle me-1"></i>Помощь
+    </button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-person-badge text-primary me-2"></i>Профиль сотрудника / клиента</h6>
+
+      {# Режим просмотра по умолчанию #}
+      <div id="user-view-mode">
+        <dl class="row small mb-0">
+          <dt class="col-5 text-muted">ФИО</dt><dd class="col-7 fw-semibold">{{ profile.full_name }}</dd>
+          <dt class="col-5 text-muted">Логин</dt><dd class="col-7"><code>{{ profile.username }}</code></dd>
+          <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ profile.email }}</dd>
+          <dt class="col-5 text-muted">Телефон</dt><dd class="col-7">{{ profile.phone or '—' }}</dd>
+          <dt class="col-5 text-muted">Должность</dt><dd class="col-7">{{ profile.position or '—' }}</dd>
+          <dt class="col-5 text-muted">Роль</dt><dd class="col-7"><span class="badge bg-primary-subtle text-primary">{{ role_map.get(profile.role, profile.role_label) }}</span></dd>
+          <dt class="col-5 text-muted">Отдел</dt>
+          <dd class="col-7">
+            {% if profile.department_rel %}
+              <a href="/departments/{{ profile.department_rel.id }}">{{ profile.department_rel.name }}</a>
+              {% if profile.department_rel.manager %}
+                <div class="text-muted" style="font-size:0.75rem;">Рук.: {{ profile.department_rel.manager.full_name }}</div>
+              {% endif %}
+            {% else %}
+              {{ profile.department or '—' }}
+            {% endif %}
+          </dd>
+          <dt class="col-5 text-muted">Организация</dt>
+          <dd class="col-7">
+            {% if profile.organization %}
+              <a href="/organizations/{{ profile.organization.id }}">{{ profile.organization.name }}</a>
+              {% if profile.is_client_manager %}<span class="badge bg-info-subtle text-info-emphasis ms-1">Руководитель</span>{% endif %}
+            {% else %}—{% endif %}
+          </dd>
+          <dt class="col-5 text-muted">Персон. права</dt>
+          <dd class="col-7">{{ user_perm_map|length }} переопр.</dd>
+        </dl>
+      </div>
+
+      {# Режим редактирования (открывается по кнопке "Редактировать") #}
+      {% if user.role == 'admin' %}
+      <form method="post" action="/users/{{ profile.id }}/update" id="user-edit-mode" class="d-none">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">ФИО</label>
+          <input type="text" name="full_name" class="form-control form-control-sm" value="{{ profile.full_name }}" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Логин</label>
+            <input type="text" name="username" class="form-control form-control-sm" value="{{ profile.username }}" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Роль</label>
+            <select name="role" class="form-select form-select-sm">
+              {% for r in role_defs %}
+                <option value="{{ r.code }}" {% if profile.role == r.code %}selected{% endif %}>{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Email</label>
+          <input type="email" name="email" class="form-control form-control-sm" value="{{ profile.email }}" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Телефон</label>
+            <input type="text" name="phone" class="form-control form-control-sm" value="{{ profile.phone or '' }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Должность</label>
+            <input type="text" name="position" class="form-control form-control-sm" value="{{ profile.position or '' }}" placeholder="Инженер L1">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Отдел (внутренний)</label>
+          <select name="department_id" class="form-select form-select-sm">
+            <option value="">— Не выбран —</option>
+            {% for d in departments %}
+              <option value="{{ d.id }}" {% if profile.department_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Организация (клиент ООО/ИП)</label>
+          <select name="organization_id" class="form-select form-select-sm">
+            <option value="">— Не выбрана —</option>
+            {% for o in organizations %}
+              <option value="{{ o.id }}" {% if profile.organization_id == o.id %}selected{% endif %}>{{ o.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="is_org_manager" value="1" id="chkOrgMgr" {% if profile.is_org_manager %}checked{% endif %}>
+          <label class="form-check-label small" for="chkOrgMgr">Руководитель организации (видит заявки всех сотрудников)</label>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Новый пароль (если нужно сменить)</label>
+          <input type="password" name="new_password" class="form-control form-control-sm" placeholder="Оставьте пустым, чтобы не менять">
+        </div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Сохранить изменения</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleUserEdit(false)">Отмена</button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="sd-card p-4 mb-4">
+      <h6 class="fw-bold mb-3">Созданные заявки ({{ authored|length }})</h6>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle sd-table mb-0">
+          <thead><tr><th>ID</th><th>Тема</th><th>Тип</th><th>Приоритет</th><th>Статус</th><th>Исполнитель</th><th>Создана</th></tr></thead>
+          <tbody>
+            {% for ticket in authored %}
+              {{ ticket_row(ticket, priority_labels) }}
+            {% else %}
+              <tr><td colspan="7" class="text-muted text-center py-3">Нет созданных заявок</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if assigned_list %}
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3">Назначенные заявки ({{ assigned_list|length }})</h6>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle sd-table mb-0">
+          <thead><tr><th>ID</th><th>Тема</th><th>Тип</th><th>Приоритет</th><th>Статус</th><th>Исполнитель</th><th>Создана</th></tr></thead>
+          <tbody>
+            {% for ticket in assigned_list %}
+              {{ ticket_row(ticket, priority_labels) }}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if user.role == 'admin' %}
+<div class="modal fade" id="userPermsModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-shield-lock text-primary me-2"></i>Индивидуальные права: {{ profile.full_name }}</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" action="/users/{{ profile.id }}/permissions">
+        <div class="modal-body small">
+          <div class="alert alert-info py-2">
+            Эти настройки перекрывают общие права роли и должности только для данного сотрудника.
+          </div>
+          <div class="fw-bold mb-2">Блоки (виджеты) карточки заявки:</div>
+          <div class="row g-2 mb-3">
+            {% for w in widget_items %}
+              {% set cur = user_perm_map.get('widget:' ~ w.code, '') %}
+              <div class="col-md-6">
+                <label class="form-label mb-1">{{ w.title }}</label>
+                <select name="perm__widget__{{ w.code }}" class="form-select form-select-sm">
+                  <option value="">По умолчанию (как у должности/роли)</option>
+                  <option value="hidden" {% if cur == 'hidden' %}selected{% endif %}>Скрыть от сотрудника</option>
+                  <option value="read_only" {% if cur == 'read_only' %}selected{% endif %}>Только просмотр</option>
+                  <option value="editable" {% if cur == 'editable' %}selected{% endif %}>Разрешить изменение</option>
+                </select>
+              </div>
+            {% endfor %}
+          </div>
+
+          {% if attr_items %}
+          <div class="fw-bold mb-2">Дополнительные поля заявки:</div>
+          <div class="row g-2">
+            {% for a in attr_items %}
+              {% set cur_a = user_perm_map.get('attribute:attr.' ~ a.code, '') %}
+              <div class="col-md-6">
+                <label class="form-label mb-1">{{ a.label }}</label>
+                <select name="perm__attribute__attr.{{ a.code }}" class="form-select form-select-sm">
+                  <option value="">По умолчанию (как у должности/роли)</option>
+                  <option value="hidden" {% if cur_a == 'hidden' %}selected{% endif %}>Скрыть поле</option>
+                  <option value="read_only" {% if cur_a == 'read_only' %}selected{% endif %}>Только просмотр</option>
+                  <option value="editable" {% if cur_a == 'editable' %}selected{% endif %}>Разрешить изменение</option>
+                </select>
+              </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-sm btn-primary">Сохранить индивидуальные права</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function toggleUserEdit(editMode) {
+    document.getElementById('user-view-mode').classList.toggle('d-none', editMode);
+    document.getElementById('user-edit-mode').classList.toggle('d-none', !editMode);
+    document.getElementById('btnToggleEdit').classList.toggle('d-none', editMode);
+  }
+</script>
+{% endif %}
+{% endblock %}

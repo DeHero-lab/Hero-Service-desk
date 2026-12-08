@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, priority_badge, render_field %}
+{% set active = 'tickets' %}
+{% block title %}Заявка #{{ ticket.id }} · Hero Desk{% endblock %}
+{% block page_title %}Заявка #{{ ticket.id }}{% endblock %}
+{% block page_subtitle %}
+  {{ ticket.type_name }} · {{ ticket.status_label }} · Макет: {{ layout.layout_name }}
+{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <a href="/tickets" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>К реестру заявок
+  </a>
+  {% if user.role == 'admin' %}
+    <a href="/admin/builder?tab=layouts" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-grid-1x2 me-1"></i>Настроить блоки страницы
+    </a>
+  {% endif %}
+</div>
+
+<div class="sd-grid {{ layout.preset_class }}"
+     style="--sd-grid-cols: {{ layout.columns }}; --sd-grid-gap: {{ layout.gap }};">
+  {% for zone_name in ['top', 'main', 'sidebar', 'bottom'] %}
+    {% if layout.zones[zone_name] %}
+      <div class="sd-zone sd-zone-{{ zone_name }}">
+        {% for block in layout.zones[zone_name] %}
+          {% include block.template %}
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% endblock %}

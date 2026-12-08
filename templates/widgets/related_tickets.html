@@ -1,0 +1,48 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+
+  {% if ticket_relations %}
+    <ul class="list-group list-group-flush mb-3">
+      {% for rel in ticket_relations %}
+        {% set other = rel.target_ticket if rel.source_ticket_id == ticket.id else rel.source_ticket %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div class="small text-truncate">
+            <span class="badge bg-light text-secondary border me-1">{{ rel.relation_label }}</span>
+            <a href="/tickets/{{ other.id }}" class="text-decoration-none fw-semibold">
+              #{{ other.id }} {{ other.title }}
+            </a>
+          </div>
+          {% if user.is_staff %}
+            <form method="post" action="/tickets/{{ ticket.id }}/relations/{{ rel.id }}/delete">
+              <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Удалить связь">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="text-muted small mb-3">Связанных задач нет.</div>
+  {% endif %}
+
+  {% if user.is_staff and perms.actions.get('action.ticket_relations', True) %}
+    <form method="post" action="/tickets/{{ ticket.id }}/relations" class="row g-2">
+      <div class="col-5">
+        <select name="relation_type" class="form-select form-select-sm">
+          {% for code, label in relation_types %}
+            <option value="{{ code }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-4">
+        <input type="number" name="target_ticket_id" class="form-control form-control-sm" placeholder="#ID" min="1" required>
+      </div>
+      <div class="col-3">
+        <button type="submit" class="btn btn-sm btn-outline-primary w-100">+</button>
+      </div>
+    </form>
+  {% endif %}
+</div>

@@ -1,0 +1,436 @@
+:root {
+  --sd-primary: #2f5bea;
+  --sd-dark: #131a2b;
+  --sd-sidebar: #17203a;
+  --sd-sidebar-hover: #232f52;
+  --sd-bg: #f4f6fb;
+}
+
+body {
+  background: var(--sd-bg);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #1f2733;
+}
+
+/* ---------- Боковое меню ---------- */
+.sd-sidebar {
+  width: 260px;
+  min-height: 100vh;
+  background: var(--sd-sidebar);
+  color: #c9d3ea;
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 1rem 0.75rem;
+  z-index: 1040;
+  transition: transform 0.2s ease;
+}
+
+.sd-brand {
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: #fff;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem 1.25rem;
+}
+
+.sd-brand i {
+  color: #6f8dff;
+  font-size: 1.5rem;
+}
+
+.sd-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.6rem;
+  color: #c9d3ea;
+  text-decoration: none;
+  font-size: 0.95rem;
+  margin-bottom: 0.25rem;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sd-nav-link:hover,
+.sd-nav-link.active {
+  background: var(--sd-sidebar-hover);
+  color: #fff;
+}
+
+.sd-nav-link.active {
+  box-shadow: inset 3px 0 0 #6f8dff;
+}
+
+.sd-nav-section {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b7897;
+  padding: 1rem 0.9rem 0.35rem;
+}
+
+.sd-main {
+  margin-left: 260px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sd-topbar {
+  background: #fff;
+  border-bottom: 1px solid #e6eaf3;
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
+.sd-content {
+  padding: 1.5rem;
+  flex: 1;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+@media (max-width: 991.98px) {
+  .sd-sidebar {
+    transform: translateX(-100%);
+  }
+  .sd-sidebar.open {
+    transform: translateX(0);
+  }
+  .sd-main {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Карточки KPI ---------- */
+.kpi-card {
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 6px 18px rgba(23, 32, 58, 0.07);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  height: 100%;
+}
+
+.kpi-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(23, 32, 58, 0.12);
+}
+
+.kpi-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 0.8rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.25rem;
+}
+
+.kpi-value {
+  font-size: 1.85rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.kpi-label {
+  font-size: 0.82rem;
+  color: #6c7a92;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* ---------- Таблицы ---------- */
+.sd-card {
+  background: #fff;
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 6px 18px rgba(23, 32, 58, 0.07);
+}
+
+/* ---------- Графики на панели управления ---------- */
+.sd-chart-card {
+  overflow: hidden;
+}
+
+.sd-chart-box {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  max-height: 260px;
+}
+
+.sd-chart-box canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+@media (max-width: 575.98px) {
+  .sd-chart-box {
+    height: 220px;
+    max-height: 220px;
+  }
+}
+
+.sd-table thead th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6c7a92;
+  border-bottom: 1px solid #eef1f7;
+  background: #fafbfe;
+  white-space: nowrap;
+}
+
+.sd-table tbody tr {
+  cursor: pointer;
+}
+
+.sd-table tbody tr:hover {
+  background: #f7f9ff;
+}
+
+.ticket-row.prio-critical { box-shadow: inset 4px 0 0 #dc3545; }
+.ticket-row.prio-high     { box-shadow: inset 4px 0 0 #fd7e14; }
+.ticket-row.prio-medium   { box-shadow: inset 4px 0 0 #0dcaf0; }
+.ticket-row.prio-low      { box-shadow: inset 4px 0 0 #adb5bd; }
+
+.badge-soft {
+  font-weight: 600;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+
+/* ---------- Комментарии / таймлайн ---------- */
+.comment-item {
+  border-radius: 0.9rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.75rem;
+  background: #f7f9ff;
+  border: 1px solid #e8edf9;
+}
+
+.comment-item.internal {
+  background: #fff8e6;
+  border-color: #ffe6a8;
+}
+
+.comment-item.own {
+  background: #eef3ff;
+  border-color: #d6e0ff;
+}
+
+.comment-meta {
+  font-size: 0.78rem;
+  color: #7a869c;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 1.5rem;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: #e6eaf3;
+}
+
+.timeline-item {
+  position: relative;
+  padding-bottom: 1rem;
+}
+
+.timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -1.5rem;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--sd-primary);
+}
+
+/* ---------- Логин ---------- */
+.login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 20% 20%, #2b3a68, #101728 60%);
+  padding: 1.5rem;
+}
+
+.login-card {
+  width: min(980px, 100%);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.empty-state {
+  padding: 3rem 1rem;
+  text-align: center;
+  color: #7a869c;
+}
+
+.empty-state i {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: 0.75rem;
+  color: #c3ccdf;
+}
+
+/* ---------- Модульная сетка (Low-Code CSS Grid) ---------- */
+.sd-grid {
+  display: grid;
+  gap: var(--sd-grid-gap, 1.25rem);
+  align-items: start;
+}
+
+.sd-grid-2col {
+  grid-template-columns: var(--sd-grid-cols, minmax(0, 2fr) minmax(300px, 1fr));
+  grid-template-areas:
+    "top top"
+    "main sidebar"
+    "bottom bottom";
+}
+
+.sd-grid-2col-left {
+  grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+  grid-template-areas:
+    "top top"
+    "sidebar main"
+    "bottom bottom";
+}
+
+.sd-grid-1col {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "top"
+    "main"
+    "sidebar"
+    "bottom";
+}
+
+.sd-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.sd-zone-top     { grid-area: top; }
+.sd-zone-main    { grid-area: main; }
+.sd-zone-sidebar { grid-area: sidebar; }
+.sd-zone-bottom  { grid-area: bottom; }
+
+@media (max-width: 991.98px) {
+  .sd-grid-2col,
+  .sd-grid-2col-left {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "main"
+      "sidebar"
+      "bottom";
+  }
+}
+
+/* ---------- Тёмная тема (Dark Mode) ---------- */
+[data-bs-theme="dark"] {
+  --sd-bg: #0f1420;
+}
+
+[data-bs-theme="dark"] body {
+  background: var(--sd-bg);
+  color: #e2e8f0;
+}
+
+[data-bs-theme="dark"] .sd-topbar {
+  background: #161d2f;
+  border-bottom-color: #26314a;
+}
+
+[data-bs-theme="dark"] .sd-card,
+[data-bs-theme="dark"] .kpi-card {
+  background: #192136;
+  border: 1px solid #27334e;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+[data-bs-theme="dark"] .sd-table thead th {
+  background: #1f2942;
+  color: #94a3b8;
+  border-bottom-color: #2c3957;
+}
+
+[data-bs-theme="dark"] .sd-table tbody tr:hover {
+  background: #222c47;
+}
+
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .bg-white {
+  background-color: #1f2942 !important;
+  color: #e2e8f0 !important;
+}
+
+[data-bs-theme="dark"] .text-dark {
+  color: #e2e8f0 !important;
+}
+
+[data-bs-theme="dark"] .border {
+  border-color: #2c3957 !important;
+}
+
+[data-bs-theme="dark"] .comment-item {
+  background: #1e273f;
+  border-color: #2d3a59;
+}
+
+[data-bs-theme="dark"] .comment-item.own {
+  background: #1f2f54;
+  border-color: #36508a;
+}
+
+[data-bs-theme="dark"] .comment-item.internal {
+  background: #332914;
+  border-color: #614b1c;
+}
+
+[data-bs-theme="dark"] #wf-drawflow,
+[data-bs-theme="dark"] #drawflow-canvas {
+  background: #121929 !important;
+  background-image: radial-gradient(#2d3b5c 1px, transparent 1px) !important;
+  background-size: 20px 20px !important;
+  border-color: #2c3957 !important;
+}
+
+[data-bs-theme="dark"] .drawflow .drawflow-node {
+  background: #1b243b !important;
+  border-color: #33415c !important;
+  color: #e2e8f0 !important;
+}
+
+[data-bs-theme="dark"] .drawflow .drawflow-node.selected {
+  background: #222e4d !important;
+  border-color: #6f8dff !important;
+}
+
+[data-bs-theme="dark"] .df-node-head {
+  border-bottom-color: #2c3957 !important;
+}

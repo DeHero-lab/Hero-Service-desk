@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% set active = 'kb' %}
+{% block title %}{{ article.title }} · База знаний{% endblock %}
+{% block page_title %}{{ article.title }}{% endblock %}
+{% block page_subtitle %}Категория: {{ article.category }} · Просмотров: {{ article.views_count }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="/kb" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Все статьи Базы знаний</a>
+  {% if can_edit_kb %}
+    <form method="post" action="/kb/{{ article.id }}/delete" onsubmit="return confirm('Удалить статью?');">
+      <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash me-1"></i>Удалить</button>
+    </form>
+  {% endif %}
+</div>
+
+<div class="sd-card p-4">
+  <div class="mb-3">
+    <span class="badge bg-primary-subtle text-primary">{{ article.category }}</span>
+    <span class="small text-muted ms-2">Обновлено: {{ article.updated_at|dt }}</span>
+  </div>
+  <div style="white-space: pre-wrap; line-height: 1.65;">{{ article.content }}</div>
+</div>
+{% endblock %}

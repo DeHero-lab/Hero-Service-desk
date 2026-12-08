@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% set active = 'users' %}
+{% block title %}Пользователи · Hero Desk{% endblock %}
+{% block page_title %}Пользователи и роли{% endblock %}
+{% block page_subtitle %}Управление учётными записями службы поддержки{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card sd-card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle sd-table mb-0">
+          <thead>
+            <tr>
+              <th>Пользователь</th><th>Отдел</th><th>Роль</th>
+              <th class="text-center">Создано</th><th class="text-center">Назначено</th>
+              <th>Изменить роль</th><th class="text-end">Действия</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for account in accounts %}
+            <tr>
+              <td>
+                <a href="/users/{{ account.id }}" class="fw-semibold text-decoration-none">{{ account.full_name }}</a>
+                <div class="small text-muted">
+                  {{ account.username }} · {{ account.email }}
+                  {% if account.organization %}
+                    · <a href="/organizations/{{ account.organization.id }}" class="text-decoration-none">{{ account.organization.name }}</a>
+                    {% if account.is_client_manager %}<span class="badge bg-info-subtle text-info-emphasis">Рук.</span>{% endif %}
+                  {% endif %}
+                </div>
+              </td>
+              <td class="small">{{ account.department_name }}</td>
+              <td>
+                <span class="badge badge-soft
+                  {% if account.role == 'admin' %}bg-danger-subtle text-danger
+                  {% elif account.role == 'operator' %}bg-primary-subtle text-primary
+                  {% else %}bg-secondary-subtle text-secondary{% endif %}">
+                  {{ role_map.get(account.role, account.role_label) }}
+                </span>
+              </td>
+              <td class="text-center">{{ counts.get(account.id, 0) }}</td>
+              <td class="text-center">{{ assigned.get(account.id, 0) }}</td>
+              <td>
+                {% if account.role == 'admin' or account.username == 'admin' %}
+                  <span class="badge bg-danger-subtle text-danger"><i class="bi bi-lock-fill me-1"></i>Защищено</span>
+                {% else %}
+                <form method="post" action="/users/{{ account.id }}/role" class="d-flex gap-1">
+                  <select name="role" class="form-select form-select-sm" style="min-width:130px;">
+                    {% for r in role_defs %}
+                    <option value="{{ r.code }}" {{ 'selected' if account.role == r.code }}>{{ r.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-outline-primary" title="Применить">
+                    <i class="bi bi-check2"></i>
+                  </button>
+                </form>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if account.id == user.id %}
+                <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                        title="Нельзя удалить собственную учётную запись">
+                  <i class="bi bi-trash"></i>
+                </button>
+                {% else %}
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        title="Удалить пользователя"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteUserModal"
+                        data-user-id="{{ account.id }}"
+                        data-user-name="{{ account.full_name }}"
+                        data-user-login="{{ account.username }}"
+                        data-authored-count="{{ counts.get(account.id, 0) }}"
+                        data-assigned-count="{{ assigned.get(account.id, 0) }}">
+                  <i class="bi bi-trash"></i>
+                </button>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card sd-card">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3"><i class="bi bi-person-plus me-1 text-primary"></i>Новый пользователь</h6>
+        <form method="post" action="/users/create">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Логин</label>
+            <input type="text" name="username" class="form-control form-control-sm" required placeholder="ivanov">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">ФИО</label>
+            <input type="text" name="full_name" class="form-control form-control-sm" required placeholder="Иванов Иван Иванович">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Email</label>
+            <input type="email" name="email" class="form-control form-control-sm" required placeholder="ivanov@company.ru">
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Отдел (сотрудника)</label>
+            <select name="department_id" class="form-select form-select-sm">
+              <option value="">— Не выбран —</option>
+              {% for d in departments %}
+                <option value="{{ d.id }}">{{ d.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Организация (клиент ООО/ИП)</label>
+            <select name="organization_id" class="form-select form-select-sm">
+              <option value="">— Не выбрана —</option>
+              {% for o in organizations %}
+                <option value="{{ o.id }}">{{ o.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="is_org_manager" value="1" id="newOrgMgr">
+            <label class="form-check-label small" for="newOrgMgr">Руководитель организации</label>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Роль</label>
+            <select name="role" class="form-select form-select-sm">
+              {% for r in role_defs %}
+                <option value="{{ r.code }}">{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Пароль</label>
+            <input type="text" name="password" class="form-control form-control-sm" value="12345">
+          </div>
+          <button class="btn btn-primary btn-sm w-100">
+            <i class="bi bi-plus-lg me-1"></i>Создать пользователя
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card sd-card mt-3">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-2"><i class="bi bi-shield-check me-1 text-primary"></i>Роли системы</h6>
+        <ul class="list-group list-group-flush small mb-3">
+          {% for r in role_defs %}
+            <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+              <div>
+                <strong>{{ r.name }}</strong> <code>{{ r.code }}</code>
+                {% if r.is_staff_role %}<span class="badge bg-primary-subtle text-primary ms-1">персонал</span>{% endif %}
+                {% if r.code == 'admin' %}<span class="badge bg-danger-subtle text-danger ms-1">по умолч.</span>{% endif %}
+              </div>
+              {% if not r.is_system and r.code != 'admin' %}
+                <form method="post" action="/roles/{{ r.id }}/delete">
+                  <button type="submit" class="btn btn-sm btn-link text-danger p-0" title="Удалить роль"><i class="bi bi-trash"></i></button>
+                </form>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+        <form method="post" action="/roles/create" class="row g-2">
+          <div class="col-6">
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="Новая роль (Агент L2)" required>
+          </div>
+          <div class="col-6">
+            <input type="text" name="code" class="form-control form-control-sm" placeholder="agent_l2">
+          </div>
+          <div class="col-7">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="is_staff_role" value="1" id="chkStaffRole">
+              <label class="form-check-label small" for="chkStaffRole">Сотрудник поддержки</label>
+            </div>
+          </div>
+          <div class="col-5">
+            <button type="submit" class="btn btn-sm btn-outline-primary w-100">+ Роль</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold text-danger">
+          <i class="bi bi-exclamation-triangle me-1"></i>Удаление сотрудника
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+      </div>
+      <div class="modal-body small">
+        Вы действительно хотите удалить учётную запись <strong id="deleteUserLabel"></strong>?
+        <ul class="text-muted mt-2 mb-0 ps-3" id="deleteUserDetails"></ul>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+        <form id="deleteUserForm" method="post" action="">
+          <button type="submit" class="btn btn-sm btn-danger">
+            <i class="bi bi-trash me-1"></i>Удалить
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const deleteUserModal = document.getElementById('deleteUserModal');
+  if (deleteUserModal) {
+    deleteUserModal.addEventListener('show.bs.modal', function (event) {
+      const btn = event.relatedTarget;
+      const userId = btn.getAttribute('data-user-id');
+      const fullName = btn.getAttribute('data-user-name');
+      const login = btn.getAttribute('data-user-login');
+      const authoredCount = parseInt(btn.getAttribute('data-authored-count') || '0', 10);
+      const assignedCount = parseInt(btn.getAttribute('data-assigned-count') || '0', 10);
+
+      document.getElementById('deleteUserLabel').textContent = fullName + ' (' + login + ')';
+      document.getElementById('deleteUserForm').action = '/users/' + userId + '/delete';
+
+      const details = document.getElementById('deleteUserDetails');
+      details.innerHTML = '';
+      const items = [
+        'Назначенных заявок: ' + assignedCount + ' — с них будет снят исполнитель.',
+        'Созданных пользователем заявок: ' + authoredCount + ' — они будут удалены вместе с перепиской.',
+        'Комментарии и записи истории этого сотрудника будут удалены.'
+      ];
+      items.forEach(function (text) {
+        const li = document.createElement('li');
+        li.textContent = text;
+        details.appendChild(li);
+      });
+    });
+  }
+</script>
+{% endblock %}

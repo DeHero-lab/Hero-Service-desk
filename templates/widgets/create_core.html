@@ -1,0 +1,45 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+
+  <div class="row g-3">
+    <div class="col-md-7">
+      <label class="form-label fw-semibold" for="ticket_type_id">Тип заявки <span class="text-danger">*</span></label>
+      <select class="form-select" id="ticket_type_id" name="ticket_type_id" required
+              onchange="window.location='/tickets/new?type_id=' + this.value;">
+        {% for tt in ticket_types %}
+          <option value="{{ tt.id }}" {% if selected_type and selected_type.id == tt.id %}selected{% endif %}>
+            {{ tt.name }}
+          </option>
+        {% endfor %}
+      </select>
+      {% if selected_type and selected_type.description %}
+        <div class="form-text">{{ selected_type.description }}</div>
+      {% endif %}
+    </div>
+
+    <div class="col-md-5">
+      <label class="form-label fw-semibold" for="priority">Приоритет</label>
+      <select class="form-select" id="priority" name="priority">
+        {% for p in priorities %}
+          <option value="{{ p }}" {% if default_priority == p %}selected{% endif %}>
+            {{ priority_labels[p] }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-12">
+      <label class="form-label fw-semibold" for="title">Тема обращения <span class="text-danger">*</span></label>
+      <input type="text" class="form-control" id="title" name="title" maxlength="200"
+             value="{{ form_title or '' }}" placeholder="Кратко опишите проблему..." required>
+    </div>
+
+    <div class="col-12">
+      <label class="form-label fw-semibold" for="description">Подробное описание <span class="text-danger">*</span></label>
+      <textarea class="form-control" id="description" name="description" rows="5"
+                placeholder="Что произошло, какие шаги воспроизведения, текст ошибки..." required>{{ form_description or '' }}</textarea>
+    </div>
+  </div>
+</div>

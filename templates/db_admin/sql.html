@@ -1,0 +1,102 @@
+{% extends "db_admin/base.html" %}
+{% block title %}SQL Консоль · DB Master{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <h4 class="fw-bold mb-1"><i class="bi bi-terminal me-2 text-primary"></i>SQL Консоль (SQLite)</h4>
+    <div class="text-muted small">Выполнение произвольных SQL-запросов напрямую к базе данных</div>
+  </div>
+  <a href="/db-admin" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> К списку таблиц
+  </a>
+</div>
+
+<div class="db-card p-4 mb-4">
+  <form method="post" action="/db-admin/sql">
+    <div class="mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+        <label class="form-label fw-semibold mb-0">SQL-запрос</label>
+        <div class="d-flex flex-wrap gap-1">
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="setSql('SELECT id, username, full_name, role FROM users;')">Пользователи</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="setSql('SELECT id, title, status, priority, created_at FROM tickets ORDER BY id DESC LIMIT 20;')">Последние заявки</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="setSql('SELECT status, COUNT(*) as cnt FROM tickets GROUP BY status;')">Статистика статусов</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="setSql('PRAGMA table_info(tickets);')">Схема tickets</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm py-0" onclick="setSql('PRAGMA integrity_check;')">Проверка целостности</button>
+        </div>
+      </div>
+      <textarea name="query" id="sqlInput" rows="5" class="form-control db-mono bg-light" required>{{ query }}</textarea>
+    </div>
+    <div class="d-flex justify-content-between align-items-center">
+      <div class="small text-muted">
+        <i class="bi bi-exclamation-triangle text-warning me-1"></i>
+        Осторожно: запросы <code>UPDATE</code>, <code>DELETE</code>, <code>DROP</code> выполняются немедленно!
+      </div>
+      <button type="submit" class="btn btn-dark px-4">
+        <i class="bi bi-play-fill me-1"></i> Выполнить запрос
+      </button>
+    </div>
+  </form>
+</div>
+
+{% if error %}
+<div class="alert alert-danger db-card border-danger p-3 mb-4">
+  <div class="fw-bold mb-1"><i class="bi bi-x-octagon-fill me-1"></i> Ошибка SQL:</div>
+  <code class="text-danger db-mono">{{ error }}</code>
+</div>
+{% endif %}
+
+{% if affected is not none %}
+<div class="alert alert-success db-card border-success p-3 mb-4">
+  <i class="bi bi-check-circle-fill me-1"></i>
+  Запрос выполнен успешно за <strong>{{ exec_time_ms }} мс</strong>. Затронуто строк: <strong>{{ affected }}</strong>.
+</div>
+{% endif %}
+
+{% if result_rows is not none %}
+<div class="db-card overflow-hidden">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white">
+    <h6 class="mb-0 fw-semibold">Результат выборки ({{ result_rows|length }} строк)</h6>
+    <span class="badge bg-success-subtle text-success">{{ exec_time_ms }} мс</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          {% for col in columns %}
+          <th class="db-mono text-nowrap">{{ col }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result_rows %}
+        <tr>
+          {% for col in columns %}
+          <td class="db-mono" style="max-width: 300px;">
+            {% if row[col] is none %}
+              <span class="text-muted fst-italic">NULL</span>
+            {% else %}
+              <div class="text-truncate" title="{{ row[col] }}">{{ row[col] }}</div>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{{ columns|length or 1 }}" class="text-center py-4 text-muted">Пустой результат</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function setSql(text) {
+    document.getElementById('sqlInput').value = text;
+  }
+</script>
+{% endblock %}

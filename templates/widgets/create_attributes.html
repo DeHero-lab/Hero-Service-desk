@@ -1,0 +1,19 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+  {% set selected_fields = block.options.fields if (block.options is defined and block.options.fields) else [] %}
+  {% if field_configs %}
+    <div class="row g-2">
+      {% for cfg in field_configs %}
+        {% if not selected_fields or cfg.code in selected_fields %}
+          <div class="col-md-6">
+            {{ render_field(cfg, form_attrs.get(cfg.code) if form_attrs else None, all_users=all_users) }}
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-muted small">Для выбранного типа заявки дополнительных полей нет.</div>
+  {% endif %}
+</div>

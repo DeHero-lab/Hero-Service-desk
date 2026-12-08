@@ -1,0 +1,70 @@
+{% extends "db_admin/base.html" %}
+{% block title %}Редактирование · {{ table_name }} · DB Master{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1 small">
+        <li class="breadcrumb-item"><a href="/db-admin">Обзор БД</a></li>
+        <li class="breadcrumb-item"><a href="/db-admin/table/{{ table_name }}">{{ table_name }}</a></li>
+        <li class="breadcrumb-item active">Редактирование записи</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-0">
+      Редактирование строки в <span class="db-mono text-primary">{{ table_name }}</span>
+    </h4>
+  </div>
+  <a href="/db-admin/table/{{ table_name }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i> Назад к таблице
+  </a>
+</div>
+
+<div class="db-card p-4" style="max-width: 800px;">
+  <form method="post" action="/db-admin/table/{{ table_name }}/row-update">
+    {% for pk in pk_cols %}
+    <input type="hidden" name="_pk_orig_{{ pk }}" value="{{ pk_values[pk] }}">
+    {% endfor %}
+
+    {% for col in columns %}
+    {% set cname = col.name %}
+    {% set val = row[cname] %}
+    {% set is_pk = col.get('primary_key') %}
+    {% set ctype = col.type|string|lower %}
+
+    <div class="mb-3">
+      <label class="form-label small fw-semibold d-flex justify-content-between">
+        <span>
+          <span class="db-mono">{{ cname }}</span>
+          {% if is_pk %}<span class="badge bg-warning-subtle text-warning-emphasis ms-1">PK</span>{% endif %}
+          {% if not col.nullable %}<span class="text-danger">*</span>{% endif %}
+        </span>
+        <span class="text-muted fw-normal db-mono">{{ col.type }}</span>
+      </label>
+
+      {% if 'text' in ctype %}
+      <textarea name="{{ cname }}" rows="3" class="form-control db-mono"
+                {% if not col.nullable %}required{% endif %}>{{ val if val is not none else '' }}</textarea>
+      {% elif 'bool' in ctype %}
+      <select name="{{ cname }}" class="form-select db-mono">
+        <option value="1" {{ 'selected' if val in (1, True, '1') }}>True (1)</option>
+        <option value="0" {{ 'selected' if val in (0, False, '0') }}>False (0)</option>
+      </select>
+      {% else %}
+      <input type="text" name="{{ cname }}" class="form-control db-mono"
+             value="{{ val if val is not none else '' }}"
+             placeholder="{{ 'NULL (пусто)' if col.nullable else 'Обязательное значение' }}"
+             {% if not col.nullable %}required{% endif %}>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="d-flex justify-content-between align-items-center pt-3 border-top mt-4">
+      <a href="/db-admin/table/{{ table_name }}" class="btn btn-light">Отмена</a>
+      <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-check2-circle me-1"></i> Сохранить изменения
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Первичная настройка администратора · Hero Desk</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/static/style.css" rel="stylesheet">
+  <script>
+    (function () {
+      const saved = localStorage.getItem('sd_theme') || 'light';
+      document.documentElement.setAttribute('data-bs-theme', saved);
+    })();
+  </script>
+</head>
+<body class="login-wrap">
+  <div class="card login-card border-0" style="width: min(480px, 100%);">
+    <div class="p-4 p-lg-5">
+      <div class="d-flex align-items-center gap-2 mb-3">
+        <i class="bi bi-shield-lock-fill fs-3 text-warning"></i>
+        <div>
+          <div class="fw-bold fs-5">Смена данных администратора</div>
+          <div class="text-muted small">Требуется при первом входе в систему</div>
+        </div>
+      </div>
+
+      <div class="alert alert-warning py-2 small mb-3">
+        Для безопасности задайте новый логин и надёжный пароль (минимум 8 символов). Стандартные <code>admin / admin</code> использовать нельзя.
+      </div>
+
+      {% if msg %}
+      <div class="alert alert-{{ msg_type }} py-2 small">
+        <i class="bi bi-exclamation-triangle me-1"></i>{{ msg }}
+      </div>
+      {% endif %}
+
+      <form method="post" action="/setup-admin">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Новый логин</label>
+          <input type="text" name="new_username" class="form-control" placeholder="Например: sysadmin" minlength="3" required autofocus>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Новый пароль</label>
+          <input type="password" name="new_password" class="form-control" placeholder="Минимум 8 символов" minlength="8" required>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-semibold">Повторите пароль</label>
+          <input type="password" name="confirm_password" class="form-control" placeholder="Повторите новый пароль" minlength="8" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-check2-circle me-1"></i> Сохранить и войти
+        </button>
+      </form>
+
+      <div class="text-center mt-3">
+        <a href="/logout" class="small text-muted text-decoration-none">Выйти</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, priority_badge, ticket_row %}
+{% set active = 'tickets' %}
+{% block title %}Реестр заявок · Hero Desk{% endblock %}
+{% block page_title %}Реестр заявок{% endblock %}
+{% block page_subtitle %}Найдено {{ tickets|length }} из {{ stats.all }} доступных заявок{% endblock %}
+
+{% block content %}
+<div class="card sd-card mb-3">
+  <div class="card-body">
+    <form method="get" action="/tickets" class="row g-2 align-items-end">
+      <div class="col-12 col-lg-4">
+        <label class="form-label small fw-semibold mb-1">Поиск</label>
+        <div class="input-group">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="text" name="q" value="{{ filters.q }}" class="form-control"
+                 placeholder="Тема, описание или #номер">
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold mb-1">Статус</label>
+        <select name="status" class="form-select">
+          <option value="">Все статусы</option>
+          {% for st in workflow_statuses %}
+          <option value="{{ st.code }}" {{ 'selected' if filters.status == st.code }}>{{ st.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold mb-1">Приоритет</label>
+        <select name="priority" class="form-select">
+          <option value="">Любой</option>
+          {% for value in priorities %}
+          <option value="{{ value }}" {{ 'selected' if filters.priority == value }}>{{ priority_labels[value] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <label class="form-label small fw-semibold mb-1">Тип заявки</label>
+        <select name="type_id" class="form-select">
+          <option value="">Все типы</option>
+          {% for tt in ticket_types %}
+          <option value="{{ tt.id }}" {{ 'selected' if filters.type_id == (tt.id|string) }}>{{ tt.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" name="mine" value="1" id="mineSwitch"
+                 {{ 'checked' if filters.mine == '1' }}>
+          <label class="form-check-label small" for="mineSwitch">
+            {% if user.role == 'client' %}Только мои{% else %}Только на мне{% endif %}
+          </label>
+        </div>
+        <div class="d-flex gap-2">
+          <button class="btn btn-primary btn-sm flex-grow-1" type="submit">
+            <i class="bi bi-funnel me-1"></i>Применить
+          </button>
+          <a href="/tickets" class="btn btn-outline-secondary btn-sm" title="Сбросить">
+            <i class="bi bi-x-lg"></i>
+          </a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+  <a href="/tickets" class="btn btn-sm {{ 'btn-primary' if not filters.status else 'btn-outline-primary' }}">
+    Все <span class="badge bg-white text-primary ms-1">{{ stats.all }}</span>
+  </a>
+  {% for st in workflow_statuses[:4] %}
+    <a href="/tickets?status={{ st.code }}" class="btn btn-sm {{ 'btn-primary' if filters.status == st.code else 'btn-outline-primary' }}">
+      {{ st.name }}
+    </a>
+  {% endfor %}
+  <span class="ms-auto small text-muted">Открытых: {{ stats.open }}</span>
+  {% if perms.actions.get('action.ticket_create', True) %}
+  <a href="/tickets/new" class="btn btn-success btn-sm">
+    <i class="bi bi-plus-lg me-1"></i>Создать заявку
+  </a>
+  {% endif %}
+</div>
+
+<div class="card sd-card mb-3">
+  <div class="card-body py-2 px-3 d-flex flex-wrap align-items-center gap-2">
+    <span class="small fw-semibold text-muted me-1"><i class="bi bi-bookmark-star me-1"></i>Сохранённые фильтры:</span>
+    {% for sf in saved_filters %}
+      <div class="btn-group btn-group-sm">
+        <a href="/tickets{% if sf.query_string %}?{{ sf.query_string }}{% endif %}" class="btn btn-outline-secondary">
+          {{ sf.name }}
+        </a>
+        {% if perms.actions.get('action.filter_save', True) %}
+        <form method="post" action="/tickets/filters/{{ sf.id }}/delete" class="d-inline">
+          <button type="submit" class="btn btn-outline-secondary" title="Удалить фильтр"><i class="bi bi-x"></i></button>
+        </form>
+        {% endif %}
+      </div>
+    {% else %}
+      <span class="small text-muted">нет сохранённых</span>
+    {% endfor %}
+
+    {% if perms.actions.get('action.filter_save', True) %}
+    <form method="post" action="/tickets/filters/save" class="ms-auto d-flex gap-2 align-items-center">
+      <input type="hidden" name="query_string" value="{{ request.url.query }}">
+      <input type="text" name="name" class="form-control form-control-sm" style="width:180px;" placeholder="Название фильтра..." required>
+      <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap">
+        <i class="bi bi-bookmark-plus me-1"></i>Сохранить текущий
+      </button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card sd-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle sd-table mb-0">
+      <thead>
+        <tr>
+          <th>ID</th><th>Тема</th><th>Тип</th><th>Приоритет</th>
+          <th>Статус</th><th>Исполнитель</th><th>Создана</th>
+          {% if can_manage and perms.actions.get('action.ticket_delete', True) %}<th class="text-end">Действия</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% set allow_del = can_manage and perms.actions.get('action.ticket_delete', True) %}
+        {% for ticket in tickets %}
+          {{ ticket_row(ticket, priority_labels, allow_del) }}
+        {% else %}
+          <tr>
+            <td colspan="{{ 8 if can_manage else 7 }}">
+              <div class="empty-state">
+                <i class="bi bi-search"></i>
+                По выбранным условиям заявок не найдено
+              </div>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if can_manage %}
+<div class="modal fade" id="deleteTicketModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-0 pb-0">
+        <h6 class="modal-title fw-bold text-danger">
+          <i class="bi bi-exclamation-triangle me-1"></i>Удаление заявки
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+      </div>
+      <div class="modal-body small">
+        Вы действительно хотите удалить заявку <strong id="deleteTicketLabel"></strong>?
+        <div class="text-muted mt-2">
+          Вместе с заявкой будут удалены вся переписка, внутренние заметки и история изменений. Это действие необратимо.
+        </div>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+        <form id="deleteTicketForm" method="post" action="">
+          <button type="submit" class="btn btn-sm btn-danger">
+            <i class="bi bi-trash me-1"></i>Удалить
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if can_manage %}
+<script>
+  const deleteTicketModal = document.getElementById('deleteTicketModal');
+  if (deleteTicketModal) {
+    deleteTicketModal.addEventListener('show.bs.modal', function (event) {
+      const btn = event.relatedTarget;
+      const ticketId = btn.getAttribute('data-ticket-id');
+      const ticketTitle = btn.getAttribute('data-ticket-title');
+      document.getElementById('deleteTicketLabel').textContent = '#' + ticketId + ' «' + ticketTitle + '»';
+      document.getElementById('deleteTicketForm').action = '/tickets/' + ticketId + '/delete';
+    });
+  }
+</script>
+{% endif %}
+{% endblock %}

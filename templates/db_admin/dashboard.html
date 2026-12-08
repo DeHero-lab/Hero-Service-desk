@@ -1,0 +1,122 @@
+{% extends "db_admin/base.html" %}
+{% block title %}Обзор БД · DB Master{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold mb-1">Управление базой данных</h4>
+    <div class="text-muted small">Файл: <span class="db-mono text-dark">{{ stats.db_path }}</span></div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="/db-admin/backup" class="btn btn-outline-primary btn-sm">
+      <i class="bi bi-download me-1"></i> Скачать резервную копию (.db)
+    </a>
+    <form method="post" action="/db-admin/maintenance/vacuum" class="d-inline">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-lightning-charge me-1"></i> Оптимизировать (VACUUM)
+      </button>
+    </form>
+    <form method="post" action="/db-admin/maintenance/reset-seed" class="d-inline"
+          onsubmit="return confirm('ВНИМАНИЕ! Это удалит ВСЕ текущие данные из базы и пересоздаст таблицы с нуля. Продолжить?');">
+      <button type="submit" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-arrow-counterclockwise me-1"></i> Сброс к исходной БД
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Сводка метаданных -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="db-card p-3 h-100">
+      <div class="text-muted small text-uppercase">Размер файла</div>
+      <div class="fs-4 fw-bold mt-1">{{ stats.file_size_kb }} КБ</div>
+      <div class="small text-muted">{{ stats.file_size_mb }} МБ · SQLite {{ stats.sqlite_version }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="db-card p-3 h-100">
+      <div class="text-muted small text-uppercase">Таблиц / Записей</div>
+      <div class="fs-4 fw-bold mt-1 text-primary">{{ tables|length }} / {{ total_rows }}</div>
+      <div class="small text-muted">Кодировка: {{ stats.encoding }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="db-card p-3 h-100">
+      <div class="text-muted small text-uppercase">Целостность (Integrity)</div>
+      <div class="fs-4 fw-bold mt-1 text-success">
+        <i class="bi bi-check-circle-fill me-1 fs-5"></i>{{ stats.integrity|upper }}
+      </div>
+      <div class="small text-muted">Journal: {{ stats.journal_mode }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="db-card p-3 h-100">
+      <div class="text-muted small text-uppercase">Внешние ключи</div>
+      <div class="fs-5 fw-bold mt-2">{{ stats.fk_status }}</div>
+      <div class="small text-muted mt-1">
+        Изменён: {{ stats.mod_time.strftime('%d.%m.%Y %H:%M') if stats.mod_time else '—' }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Список таблиц -->
+<div class="db-card overflow-hidden">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center bg-white">
+    <h6 class="mb-0 fw-semibold"><i class="bi bi-table me-2 text-primary"></i>Таблицы базы данных</h6>
+    <a href="/db-admin/sql" class="btn btn-sm btn-dark">
+      <i class="bi bi-terminal me-1"></i> Открыть SQL-консоль
+    </a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Имя таблицы</th>
+          <th class="text-center">Строк</th>
+          <th class="text-center">Колонок</th>
+          <th>Первичный ключ (PK)</th>
+          <th class="text-center">Внешние ключи (FK)</th>
+          <th class="text-end">Управление</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tbl in tables %}
+        <tr>
+          <td>
+            <a href="/db-admin/table/{{ tbl.name }}" class="fw-bold text-decoration-none db-mono text-primary">
+              <i class="bi bi-grid-3x3-gap me-1"></i>{{ tbl.name }}
+            </a>
+          </td>
+          <td class="text-center">
+            <span class="badge bg-primary-subtle text-primary rounded-pill px-3">{{ tbl.row_count }}</span>
+          </td>
+          <td class="text-center text-muted">{{ tbl.column_count }}</td>
+          <td>
+            {% for pk in tbl.primary_keys %}
+            <span class="badge bg-warning-subtle text-warning-emphasis db-mono">{{ pk }}</span>
+            {% else %}
+            <span class="text-muted small">—</span>
+            {% endfor %}
+          </td>
+          <td class="text-center text-muted">{{ tbl.foreign_keys_count }}</td>
+          <td class="text-end">
+            <a href="/db-admin/table/{{ tbl.name }}" class="btn btn-sm btn-outline-primary">
+              <i class="bi bi-eye me-1"></i> Данные и правка
+            </a>
+            <a href="/db-admin/sql?q={{ ('SELECT * FROM "' + tbl.name + '" LIMIT 50;')|urlencode }}" class="btn btn-sm btn-outline-secondary" title="SQL запрос">
+              <i class="bi bi-terminal"></i>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-4 text-muted">В базе данных пока нет таблиц</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

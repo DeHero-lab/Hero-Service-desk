@@ -1,0 +1,62 @@
+<div class="sd-card p-4">
+  <div class="d-flex align-items-center gap-3 mb-3">
+    {% if org.photo_filename %}
+      <img src="/uploads/{{ org.photo_filename }}" alt="{{ org.name }}" class="rounded-3 object-fit-cover border" style="width:64px;height:64px;">
+    {% else %}
+      <div class="rounded-3 bg-primary-subtle text-primary d-grid" style="width:64px;height:64px;place-items:center;font-size:1.5rem;">
+        <i class="bi bi-building"></i>
+      </div>
+    {% endif %}
+    <div>
+      <h6 class="fw-bold mb-0">{{ block.title }}</h6>
+      <div class="small text-muted">{{ org.org_type }} · ИНН {{ org.inn or '—' }}</div>
+    </div>
+  </div>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/organizations/{{ org.id }}/update" enctype="multipart/form-data">
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Фото / логотип</label>
+      <input type="file" name="photo" accept="image/*" class="form-control form-control-sm">
+    </div>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Название</label>
+      <input type="text" name="name" class="form-control form-control-sm" value="{{ org.name }}" required>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-5">
+        <select name="org_type" class="form-select form-select-sm">
+          <option value="OOO" {% if org.org_type == 'OOO' %}selected{% endif %}>ООО</option>
+          <option value="IP" {% if org.org_type == 'IP' %}selected{% endif %}>ИП</option>
+          <option value="OTHER" {% if org.org_type == 'OTHER' %}selected{% endif %}>Другое</option>
+        </select>
+      </div>
+      <div class="col-7">
+        <input type="text" name="inn" class="form-control form-control-sm" value="{{ org.inn or '' }}" placeholder="ИНН">
+      </div>
+    </div>
+    <div class="mb-2">
+      <label class="form-label small fw-semibold">Руководитель</label>
+      <select name="manager_id" class="form-select form-select-sm">
+        <option value="">— Не назначен —</option>
+        {% for u in all_users %}
+          <option value="{{ u.id }}" {% if org.manager_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="row g-2 mb-2">
+      <div class="col-6"><input type="text" name="phone" class="form-control form-control-sm" value="{{ org.phone or '' }}" placeholder="Телефон"></div>
+      <div class="col-6"><input type="email" name="email" class="form-control form-control-sm" value="{{ org.email or '' }}" placeholder="Email"></div>
+    </div>
+    <div class="mb-2"><input type="text" name="address" class="form-control form-control-sm" value="{{ org.address or '' }}" placeholder="Адрес"></div>
+    <div class="mb-3"><textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Заметки">{{ org.notes or '' }}</textarea></div>
+    <button type="submit" class="btn btn-sm btn-primary w-100">Сохранить реквизиты</button>
+  </form>
+  {% else %}
+  <dl class="row small mb-0">
+    <dt class="col-5 text-muted">Руководитель</dt><dd class="col-7">{{ org.manager.full_name if org.manager else '—' }}</dd>
+    <dt class="col-5 text-muted">Телефон</dt><dd class="col-7">{{ org.phone or '—' }}</dd>
+    <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ org.email or '—' }}</dd>
+    <dt class="col-5 text-muted">Адрес</dt><dd class="col-7">{{ org.address or '—' }}</dd>
+  </dl>
+  {% endif %}
+</div>

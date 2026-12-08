@@ -1,0 +1,146 @@
+{% macro status_badge(badge_class, label) -%}
+  <span class="badge badge-soft {{ badge_class or 'bg-secondary-subtle text-secondary' }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro priority_badge(priority, label) -%}
+  {%- set map = {
+    'critical': 'bg-danger',
+    'high': 'bg-warning text-dark',
+    'medium': 'bg-info text-dark',
+    'low': 'bg-secondary'
+  } -%}
+  <span class="badge badge-soft {{ map.get(priority, 'bg-light text-dark') }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro type_icon(icon_class) -%}
+  <i class="bi {{ icon_class or 'bi-ticket-detailed' }} me-1"></i>
+{%- endmacro %}
+
+{% macro render_field(field_config, value=None, all_users=[], readonly=False) -%}
+  {%- set code = field_config.code -%}
+  {%- set name = 'attr_' ~ code -%}
+  {%- set ftype = field_config.field_type -%}
+  {%- set val = value if value is not none else field_config.default_value -%}
+  {%- set disabled_attr = 'disabled' if (readonly or not field_config.can_edit) else '' -%}
+  {%- set req_attr = 'required' if field_config.required else '' -%}
+
+  <div class="mb-3 sd-attr-field" data-attr-code="{{ code }}">
+    {% if ftype == 'checkbox' %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="id_{{ name }}" name="{{ name }}" value="1"
+               {% if val in (True, '1', 'true', 'on', 'yes') %}checked{% endif %} {{ disabled_attr }}>
+        <label class="form-check-label fw-semibold" for="id_{{ name }}">
+          {{ field_config.label }}
+          {% if field_config.required %}<span class="text-danger">*</span>{% endif %}
+        </label>
+      </div>
+    {% else %}
+      <label class="form-label fw-semibold" for="id_{{ name }}">
+        {{ field_config.label }}
+        {% if field_config.required %}<span class="text-danger">*</span>{% endif %}
+      </label>
+
+      {% if ftype == 'textarea' %}
+        <textarea class="form-control" id="id_{{ name }}" name="{{ name }}" rows="3"
+                  placeholder="{{ field_config.placeholder }}" {{ req_attr }} {{ disabled_attr }}>{{ val or '' }}</textarea>
+
+      {% elif ftype == 'number' %}
+        <input type="number" step="any" class="form-control" id="id_{{ name }}" name="{{ name }}"
+               value="{{ val if val is not none else '' }}"
+               {% if field_config.config.min is defined and field_config.config.min is not none %}min="{{ field_config.config.min }}"{% endif %}
+               {% if field_config.config.max is defined and field_config.config.max is not none %}max="{{ field_config.config.max }}"{% endif %}
+               placeholder="{{ field_config.placeholder }}" {{ req_attr }} {{ disabled_attr }}>
+
+      {% elif ftype == 'date' %}
+        <input type="date" class="form-control" id="id_{{ name }}" name="{{ name }}"
+               value="{{ val or '' }}" {{ req_attr }} {{ disabled_attr }}>
+
+      {% elif ftype == 'select' %}
+        <select class="form-select" id="id_{{ name }}" name="{{ name }}" {{ req_attr }} {{ disabled_attr }}>
+          <option value="">— Выберите —</option>
+          {% for choice in field_config.choices %}
+            <option value="{{ choice }}" {% if val == choice %}selected{% endif %}>{{ choice }}</option>
+          {% endfor %}
+        </select>
+
+      {% elif ftype == 'user' %}
+        <select class="form-select" id="id_{{ name }}" name="{{ name }}" {{ req_attr }} {{ disabled_attr }}>
+          <option value="">— Не выбран —</option>
+          {% for u in all_users %}
+            <option value="{{ u.id }}" {% if val is not none and (val|string) == (u.id|string) %}selected{% endif %}>
+              {{ u.full_name }} ({{ u.role_label }})
+            </option>
+          {% endfor %}
+        </select>
+
+      {% elif ftype == 'file' %}
+        {% if val and val.id is defined %}
+          <div class="mb-2 small">
+            <i class="bi bi-paperclip me-1"></i>
+            <a href="/attachments/{{ val.id }}/download" class="text-decoration-none fw-semibold">
+              {{ val.original_filename }}
+            </a>
+            <span class="text-muted">({{ (val.size_bytes / 1024)|round(1) }} КБ)</span>
+          </div>
+        {% endif %}
+        {% if not readonly and field_config.can_edit %}
+          <input type="file" class="form-control" id="id_{{ name }}" name="{{ name }}"
+                 {% if field_config.required and not (val and val.id is defined) %}required{% endif %}>
+        {% endif %}
+
+      {% else %}
+        <input type="text" class="form-control" id="id_{{ name }}" name="{{ name }}"
+               value="{{ val or '' }}" placeholder="{{ field_config.placeholder }}" {{ req_attr }} {{ disabled_attr }}>
+      {% endif %}
+    {% endif %}
+
+    {% if field_config.help_text %}
+      <div class="form-text">{{ field_config.help_text }}</div>
+    {% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro ticket_row(ticket, priority_labels, can_delete=False) -%}
+<tr class="ticket-row prio-{{ ticket.priority }}" onclick="window.location='/tickets/{{ ticket.id }}'">
+  <td class="text-muted">#{{ ticket.id }}</td>
+  <td>
+    <div class="fw-semibold">
+      {{ ticket.title }}
+      {% if ticket.sla_breached %}
+        <span class="badge bg-danger ms-1" style="font-size:0.68rem;">SLA просрочен</span>
+      {% endif %}
+    </div>
+    <div class="small text-muted text-truncate" style="max-width:380px;">{{ ticket.description }}</div>
+  </td>
+  <td class="text-nowrap">
+    {{ type_icon(ticket.ticket_type.icon if ticket.ticket_type else 'bi-ticket-detailed') }}
+    <span class="small">{{ ticket.type_name }}</span>
+  </td>
+  <td>{{ priority_badge(ticket.priority, priority_labels.get(ticket.priority, ticket.priority)) }}</td>
+  <td>{{ status_badge(ticket.status_badge_class, ticket.status_label) }}</td>
+  <td class="small">
+    {% if ticket.assignee %}
+      {{ ticket.assignee.full_name }}
+    {% else %}
+      <span class="text-muted">не назначен</span>
+    {% endif %}
+  </td>
+  <td class="small text-muted text-nowrap">
+    {{ ticket.created_at|ago }}
+    <div class="text-muted" style="font-size:0.75rem;">{{ ticket.created_at|dt }}</div>
+  </td>
+  {% if can_delete %}
+  <td class="text-end" onclick="event.stopPropagation();">
+    <button type="button"
+            class="btn btn-sm btn-outline-danger"
+            title="Удалить заявку #{{ ticket.id }}"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteTicketModal"
+            data-ticket-id="{{ ticket.id }}"
+            data-ticket-title="{{ ticket.title }}">
+      <i class="bi bi-trash"></i>
+    </button>
+  </td>
+  {% endif %}
+</tr>
+{%- endmacro %}

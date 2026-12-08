@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% set active = 'kb' %}
+{% block title %}База знаний (FAQ) · Hero Desk{% endblock %}
+{% block page_title %}База знаний (FAQ){% endblock %}
+{% block page_subtitle %}Готовые инструкции и решения типовых вопросов{% endblock %}
+
+{% block content %}
+<div class="sd-card p-3 mb-4">
+  <form method="get" action="/kb" class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold mb-1">Поиск по статьям</label>
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Например: VPN, принтер, доступ...">
+      </div>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Категория</label>
+      <select name="category" class="form-select form-select-sm">
+        <option value="">Все категории</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if selected_category == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-sm btn-primary flex-grow-1">Найти</button>
+      <a href="/kb" class="btn btn-sm btn-outline-secondary" title="Сбросить"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div>
+
+<div class="row g-4">
+  <div class="{{ 'col-lg-8' if can_edit_kb else 'col-12' }}">
+    <div class="row g-3">
+      {% for art in articles %}
+        <div class="col-md-6">
+          <div class="sd-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="badge bg-primary-subtle text-primary">{{ art.category }}</span>
+              <span class="small text-muted"><i class="bi bi-eye me-1"></i>{{ art.views_count }}</span>
+            </div>
+            <h6 class="fw-bold mb-2">
+              <a href="/kb/{{ art.id }}" class="text-decoration-none text-dark">{{ art.title }}</a>
+            </h6>
+            <p class="small text-muted flex-grow-1 mb-3" style="white-space: pre-line;">{{ art.content[:150] }}{% if art.content|length > 150 %}...{% endif %}</p>
+            <a href="/kb/{{ art.id }}" class="btn btn-sm btn-outline-primary align-self-start">Читать инструкцию →</a>
+          </div>
+        </div>
+      {% else %}
+        <div class="col-12">
+          <div class="sd-card p-5 text-center text-muted">
+            <i class="bi bi-journal-text fs-1 d-block mb-2"></i>
+            Статьи по вашему запросу не найдены.
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if can_edit_kb %}
+  <div class="col-lg-4">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Добавить статью в FAQ</h6>
+      <form method="post" action="/kb/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Заголовок</label>
+          <input type="text" name="title" class="form-control form-control-sm" placeholder="Как настроить..." required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Категория</label>
+            <input type="text" name="category" class="form-control form-control-sm" value="Общее" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Тип заявки (опц.)</label>
+            <select name="ticket_type_id" class="form-select form-select-sm">
+              <option value="">Любой</option>
+              {% for tt in ticket_types %}<option value="{{ tt.id }}">{{ tt.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Пошаговая инструкция</label>
+          <textarea name="content" class="form-control form-control-sm" rows="6" placeholder="1. Откройте...&#10;2. Нажмите..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary w-100">Опубликовать статью</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

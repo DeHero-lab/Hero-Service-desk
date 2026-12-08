@@ -1,0 +1,233 @@
+{% extends "db_admin/base.html" %}
+{% block title %}{{ table_name }} · DB Master{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1 small">
+        <li class="breadcrumb-item"><a href="/db-admin">Обзор БД</a></li>
+        <li class="breadcrumb-item active db-mono">{{ table_name }}</li>
+      </ol>
+    </nav>
+    <h4 class="fw-bold mb-0">
+      Таблица <span class="db-mono text-primary">{{ table_name }}</span>
+      <span class="badge bg-secondary-subtle text-secondary fs-6 align-middle ms-2">{{ total_rows }} записей</span>
+    </h4>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createRowModal">
+      <i class="bi bi-plus-lg me-1"></i> Добавить запись
+    </button>
+    <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="collapse" data-bs-target="#schemaCollapse">
+      <i class="bi bi-diagram-3 me-1"></i> Структура ({{ columns|length }})
+    </button>
+    <a href="/db-admin/sql?q={{ ('SELECT * FROM "' + table_name + '" LIMIT 50;')|urlencode }}" class="btn btn-outline-dark btn-sm">
+      <i class="bi bi-terminal me-1"></i> SQL
+    </a>
+    <form method="post" action="/db-admin/table/{{ table_name }}/clear" class="d-inline"
+          onsubmit="return confirm('Вы уверены, что хотите УДАЛИТЬ ВСЕ записи из таблицы «{{ table_name }}»?');">
+      <button type="submit" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash me-1"></i> Очистить
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Структура таблицы -->
+<div class="collapse mb-3" id="schemaCollapse">
+  <div class="db-card p-3">
+    <h6 class="fw-semibold mb-2">Схема колонок таблицы <span class="db-mono">{{ table_name }}</span></h6>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Колонка</th><th>Тип</th><th>Nullable</th><th>Ключ</th><th>По умолчанию</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for col in columns %}
+          <tr>
+            <td class="db-mono fw-semibold">{{ col.name }}</td>
+            <td class="db-mono text-primary">{{ col.type }}</td>
+            <td>{{ 'YES' if col.nullable else 'NO' }}</td>
+            <td>{% if col.get('primary_key') %}<span class="badge bg-warning-subtle text-warning-emphasis">PK</span>{% else %}—{% endif %}</td>
+            <td class="db-mono text-muted">{{ col.default if col.default is not none else 'NULL' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if fk_list %}
+    <div class="mt-2 small text-muted">
+      <strong>Внешние ключи:</strong>
+      {% for fk in fk_list %}
+        <span class="badge bg-light text-dark border db-mono me-1">{{ fk.constrained_columns|join(',') }} → {{ fk.referred_table }}.{{ fk.referred_columns|join(',') }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Поиск -->
+<div class="db-card p-3 mb-3">
+  <form method="get" action="/db-admin/table/{{ table_name }}" class="row g-2 align-items-center">
+    <input type="hidden" name="sort_by" value="{{ sort_by }}">
+    <input type="hidden" name="order" value="{{ order }}">
+    <div class="col-md-8">
+      <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+        <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Поиск по всем столбцам таблицы...">
+      </div>
+    </div>
+    <div class="col-md-2">
+      <select name="limit" class="form-select form-select-sm">
+        {% for lim in [10, 25, 50, 100] %}
+        <option value="{{ lim }}" {{ 'selected' if limit == lim }}>По {{ lim }} строк</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-dark btn-sm flex-grow-1">Найти</button>
+      {% if q %}
+      <a href="/db-admin/table/{{ table_name }}" class="btn btn-outline-secondary btn-sm">Сброс</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+
+<!-- Данные таблицы -->
+<div class="db-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          {% for col in columns %}
+          {% set next_order = 'desc' if (sort_by == col.name and order == 'asc') else 'asc' %}
+          <th class="text-nowrap">
+            <a href="/db-admin/table/{{ table_name }}?sort_by={{ col.name }}&order={{ next_order }}&q={{ q|urlencode }}&limit={{ limit }}"
+               class="text-decoration-none text-dark d-flex align-items-center gap-1 db-mono">
+              {{ col.name }}
+              {% if sort_by == col.name %}
+                <i class="bi bi-caret-{{ 'up' if order == 'asc' else 'down' }}-fill text-primary"></i>
+              {% endif %}
+            </a>
+          </th>
+          {% endfor %}
+          <th class="text-end text-nowrap">Действия</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for col in columns %}
+          {% set val = row[col.name] %}
+          <td class="db-mono" style="max-width: 260px;">
+            {% if val is none %}
+              <span class="text-muted fst-italic">NULL</span>
+            {% else %}
+              {% set s = val|string %}
+              <div class="text-truncate" title="{{ s }}">{{ s }}</div>
+            {% endif %}
+          </td>
+          {% endfor %}
+          <td class="text-end text-nowrap">
+            {% if pk_cols %}
+              {% set ns = namespace(qs='') %}
+              {% for pk in pk_cols %}
+                {% set ns.qs = ns.qs ~ ('&' if not loop.first else '') ~ pk ~ '=' ~ (row[pk]|string|urlencode) %}
+              {% endfor %}
+              <a href="/db-admin/table/{{ table_name }}/row-edit?{{ ns.qs }}"
+                 class="btn btn-sm btn-outline-primary py-0 px-2" title="Редактировать">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <form method="post" action="/db-admin/table/{{ table_name }}/row-delete" class="d-inline"
+                    onsubmit="return confirm('Удалить эту строку?');">
+                {% for pk in pk_cols %}
+                <input type="hidden" name="{{ pk }}" value="{{ row[pk] }}">
+                {% endfor %}
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Удалить">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            {% else %}
+              <span class="text-muted small">нет PK</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{{ columns|length + 1 }}" class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+            Записей не найдено
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Пагинация -->
+  {% if total_pages > 1 %}
+  <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light">
+    <div class="small text-muted">
+      Страница {{ page }} из {{ total_pages }} (всего {{ total_rows }})
+    </div>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {{ 'disabled' if page <= 1 }}">
+          <a class="page-link" href="/db-admin/table/{{ table_name }}?page={{ page - 1 }}&limit={{ limit }}&sort_by={{ sort_by }}&order={{ order }}&q={{ q|urlencode }}">Назад</a>
+        </li>
+        <li class="page-item {{ 'disabled' if page >= total_pages }}">
+          <a class="page-link" href="/db-admin/table/{{ table_name }}?page={{ page + 1 }}&limit={{ limit }}&sort_by={{ sort_by }}&order={{ order }}&q={{ q|urlencode }}">Вперёд</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Модальное окно добавления строки -->
+<div class="modal fade" id="createRowModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="post" action="/db-admin/table/{{ table_name }}/row-create">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Новая запись в <span class="db-mono text-primary">{{ table_name }}</span></h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            {% for col in columns %}
+            {% set cname = col.name %}
+            {% set is_pk = col.get('primary_key') %}
+            {% set ctype = col.type|string|lower %}
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold d-flex justify-content-between">
+                <span class="db-mono">{{ cname }} {% if is_pk %}(Auto PK){% endif %}</span>
+                <span class="text-muted fw-normal db-mono">{{ col.type }}</span>
+              </label>
+              {% if 'bool' in ctype %}
+              <select name="{{ cname }}" class="form-select form-select-sm db-mono">
+                <option value="0">False (0)</option>
+                <option value="1">True (1)</option>
+              </select>
+              {% else %}
+              <input type="text" name="{{ cname }}" class="form-control form-control-sm db-mono"
+                     placeholder="{% if is_pk %}Оставьте пустым для auto{% elif col.nullable %}NULL{% else %}Обязательно{% endif %}">
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Создать запись</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

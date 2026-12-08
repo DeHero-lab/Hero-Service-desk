@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set active = 'builder' %}
+{% block title %}Полная настройка прав · Hero Desk{% endblock %}
+{% block page_title %}Полная настройка прав доступа{% endblock %}
+{% block page_subtitle %}{{ subject_title }}{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="/admin/builder?tab=permissions" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>Назад к матрице прав
+  </a>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-sm btn-outline-primary" onclick="setAllPerms('editable')">Разрешить всё</button>
+    <button type="button" class="btn btn-sm btn-outline-warning" onclick="setAllPerms('read_only')">Всё только чтение</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setAllPerms('')">Сбросить к умолч.</button>
+  </div>
+</div>
+
+<form method="post" action="/admin/builder/permissions/edit">
+  <input type="hidden" name="subject_type" value="{{ subject_type }}">
+  <input type="hidden" name="subject_value" value="{{ subject_value }}">
+
+  <div class="row g-4">
+    {% for grp in groups %}
+      <div class="col-lg-6">
+        <div class="sd-card p-4 h-100">
+          <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-shield-check me-2"></i>{{ grp.title }}</h6>
+          <div class="table-responsive">
+            <table class="table table-sm align-middle small mb-0">
+              <thead>
+                <tr><th>Элемент / Кнопка / Переменная</th><th style="width:185px;">Право доступа</th></tr>
+              </thead>
+              <tbody>
+                {% for code, label in grp['items'] %}
+                  {% set cur = current_map.get((grp.kind, code), '') %}
+                  <tr>
+                    <td>
+                      <div class="fw-semibold">{{ label }}</div>
+                      <div class="text-muted" style="font-size:0.72rem;"><code>{{ code }}</code></div>
+                    </td>
+                    <td>
+                      <select name="perm__{{ grp.kind }}__{{ code }}" class="form-select form-select-sm perm-select">
+                        <option value="" {% if not cur %}selected{% endif %}>По умолчанию</option>
+                        <option value="hidden" {% if cur == 'hidden' %}selected{% endif %}>Скрыто / Запрещено</option>
+                        <option value="read_only" {% if cur == 'read_only' %}selected{% endif %}>Только просмотр</option>
+                        <option value="editable" {% if cur == 'editable' %}selected{% endif %}>Полный доступ</option>
+                      </select>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="mt-4 d-flex gap-2">
+    <button type="submit" class="btn btn-primary px-4">
+      <i class="bi bi-save me-1"></i>Сохранить все права доступа
+    </button>
+    <a href="/admin/builder?tab=permissions" class="btn btn-outline-secondary">Отмена</a>
+  </div>
+</form>
+
+<script>
+  function setAllPerms(val) {
+    document.querySelectorAll('.perm-select').forEach(s => { s.value = val; });
+  }
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3"><i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}</h6>
+  {% set selected_fields = block.options.fields if (block.options is defined and block.options.fields) else [] %}
+  {% if entity_field_configs %}
+    <form method="post" action="/organizations/{{ org.id }}/attributes">
+      <div class="row g-2">
+        {% for cfg in entity_field_configs %}
+          {% if not selected_fields or cfg.code in selected_fields %}
+            <div class="col-md-6">
+              {{ render_field(cfg, entity_attr_values.get(cfg.code), all_users=all_users, readonly=(user.role != 'admin')) }}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if user.role == 'admin' %}
+        <button type="submit" class="btn btn-sm btn-primary mt-2">Сохранить доп. поля</button>
+      {% endif %}
+    </form>
+  {% else %}
+    <div class="small text-muted">Дополнительные поля для организаций пока не созданы (добавьте их в Конструкторе → Динамические поля).</div>
+  {% endif %}
+</div>

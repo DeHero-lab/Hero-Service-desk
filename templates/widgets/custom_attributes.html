@@ -1,0 +1,29 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+  {% set widget_readonly = block.readonly if block.readonly is defined else False %}
+  {% set selected_fields = block.options.fields if (block.options is defined and block.options.fields) else [] %}
+  {% if field_configs %}
+    <form method="post" action="/tickets/{{ ticket.id }}/attributes" enctype="multipart/form-data">
+      <div class="row g-2">
+        {% for cfg in field_configs %}
+          {% if not selected_fields or cfg.code in selected_fields %}
+            <div class="col-md-6">
+              {{ render_field(cfg, attr_values.get(cfg.code), all_users=all_users, readonly=(widget_readonly or not can_edit_attrs)) }}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% if can_edit_attrs and has_editable_attrs and not widget_readonly %}
+        <div class="mt-2">
+          <button type="submit" class="btn btn-sm btn-primary">
+            <i class="bi bi-check2-circle me-1"></i>Сохранить поля
+          </button>
+        </div>
+      {% endif %}
+    </form>
+  {% else %}
+    <div class="text-muted small">Для данного типа заявки дополнительные поля не настроены.</div>
+  {% endif %}
+</div>

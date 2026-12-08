@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, priority_badge, ticket_row %}
+{% set active = 'dashboard' %}
+{% block title %}Панель управления · Hero Desk{% endblock %}
+{% block page_title %}Панель управления{% endblock %}
+{% block page_subtitle %}
+  {% if user.role == 'client' %}Ваши заявки и их состояние{% else %}Сводка по всем обращениям службы поддержки{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg">
+    <div class="card kpi-card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-value">{{ total }}</div>
+          <div class="kpi-label">Всего заявок</div>
+        </div>
+        <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-ticket-detailed"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="card kpi-card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-value text-primary">{{ new_count }}</div>
+          <div class="kpi-label">Новые</div>
+        </div>
+        <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-inbox"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="card kpi-card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-value text-warning-emphasis">{{ in_progress }}</div>
+          <div class="kpi-label">В работе</div>
+        </div>
+        <div class="kpi-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-tools"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="card kpi-card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-value text-danger">{{ critical + overdue }}</div>
+          <div class="kpi-label">Критич. / просрочено</div>
+        </div>
+        <div class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-triangle"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg">
+    <div class="card kpi-card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="kpi-value text-success">{{ resolved }}</div>
+          <div class="kpi-label">Решено</div>
+        </div>
+        <div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-check2-circle"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if user.role in ('operator', 'admin') %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card sd-card p-3 d-flex flex-row align-items-center gap-3">
+      <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-person-check"></i></div>
+      <div>
+        <div class="fw-bold fs-5">{{ my_open }}</div>
+        <div class="small text-muted">Заявок в работе у вас</div>
+      </div>
+      <a href="/tickets?mine=1" class="btn btn-sm btn-outline-primary ms-auto">Мои заявки</a>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card sd-card p-3 d-flex flex-row align-items-center gap-3">
+      <div class="kpi-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-inboxes"></i></div>
+      <div>
+        <div class="fw-bold fs-5">{{ unassigned }}</div>
+        <div class="small text-muted">Не назначено исполнителю</div>
+      </div>
+      <a href="/tickets?status=new" class="btn btn-sm btn-outline-warning ms-auto">Разобрать очередь</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card sd-card sd-chart-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-graph-up me-1 text-primary"></i> Динамика заявок за неделю</h6>
+        <span class="small text-muted">создано / решено</span>
+      </div>
+      <div class="sd-chart-box">
+        <canvas id="lineChart"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card sd-card sd-chart-card p-4 h-100">
+      <h6 class="mb-3 fw-semibold"><i class="bi bi-pie-chart me-1 text-primary"></i> По категориям</h6>
+      <div class="sd-chart-box">
+        <canvas id="pieChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card sd-card mt-4">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0 fw-semibold"><i class="bi bi-clock-history me-1 text-primary"></i> Последние заявки</h6>
+      <a href="/tickets" class="btn btn-sm btn-outline-primary">Весь реестр</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle sd-table mb-0">
+        <thead>
+          <tr>
+            <th>ID</th><th>Тема</th><th>Тип</th><th>Приоритет</th>
+            <th>Статус</th><th>Исполнитель</th><th>Создана</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ticket in recent %}
+            {{ ticket_row(ticket, priority_labels) }}
+          {% else %}
+            <tr><td colspan="7"><div class="empty-state"><i class="bi bi-inbox"></i>Заявок пока нет</div></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const chartData = {{ chart|tojson }};
+
+  new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: {
+      labels: chartData.labels,
+      datasets: [
+        {
+          label: 'Создано',
+          data: chartData.created,
+          borderColor: '#2f5bea',
+          backgroundColor: 'rgba(47, 91, 234, 0.15)',
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointBackgroundColor: '#2f5bea'
+        },
+        {
+          label: 'Решено',
+          data: chartData.resolved,
+          borderColor: '#20c997',
+          backgroundColor: 'rgba(32, 201, 151, 0.12)',
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointBackgroundColor: '#20c997'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true } } },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef1f7' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('pieChart'), {
+    type: 'doughnut',
+    data: {
+      labels: Object.keys(chartData.categories),
+      datasets: [{
+        data: Object.values(chartData.categories),
+        backgroundColor: ['#2f5bea', '#20c997', '#ffc107', '#fd7e14', '#adb5bd'],
+        borderWidth: 2,
+        borderColor: '#fff'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '58%',
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } }
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% set active = 'organizations' %}
+{% block title %}Организации и отделы · Hero Desk{% endblock %}
+{% block page_title %}Организации и отделы{% endblock %}
+{% block page_subtitle %}Компании-клиенты (ООО, ИП), внутренние отделы и их руководители{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="sd-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-building text-primary me-2"></i>Организации-клиенты (ООО / ИП)</h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead>
+            <tr><th>Название</th><th>Тип</th><th>ИНН</th><th>Руководитель</th><th>Сотрудников</th></tr>
+          </thead>
+          <tbody>
+            {% for org in organizations %}
+              <tr style="cursor:pointer;" onclick="window.location='/organizations/{{ org.id }}'">
+                <td class="fw-semibold text-primary">{{ org.name }}</td>
+                <td><span class="badge bg-light text-dark border">{{ org.org_type }}</span></td>
+                <td>{{ org.inn or '—' }}</td>
+                <td>
+                  {% if org.manager %}
+                    <a href="/users/{{ org.manager.id }}" onclick="event.stopPropagation();">{{ org.manager.full_name }}</a>
+                  {% else %}
+                    <span class="text-muted">не назначен</span>
+                  {% endif %}
+                </td>
+                <td>{{ org.employees|length }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-muted">Организации пока не добавлены.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-diagram-3 text-primary me-2"></i>Отделы поддержки и руководители</h6>
+      <div class="table-responsive">
+        <table class="table align-middle small mb-0">
+          <thead>
+            <tr><th>Отдел</th><th>Код</th><th>Руководитель</th><th>Сотрудников</th></tr>
+          </thead>
+          <tbody>
+            {% for dept in departments %}
+              <tr>
+                <td class="fw-semibold">
+                  <a href="/departments/{{ dept.id }}" class="text-decoration-none text-primary">{{ dept.name }}</a>
+                </td>
+                <td><code>{{ dept.code }}</code></td>
+                <td>
+                  {% if user.role == 'admin' %}
+                    <form method="post" action="/departments/{{ dept.id }}/manager" class="d-flex gap-1">
+                      <select name="manager_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">— Не назначен —</option>
+                        {% for u in all_users if u.is_staff %}
+                          <option value="{{ u.id }}" {% if dept.manager_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>
+                        {% endfor %}
+                      </select>
+                    </form>
+                  {% else %}
+                    {{ dept.manager.full_name if dept.manager else '—' }}
+                  {% endif %}
+                </td>
+                <td>{{ dept.users|length }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% if user.role == 'admin' %}
+  <div class="col-lg-5">
+    <div class="sd-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Добавить организацию (ООО / ИП)</h6>
+      <form method="post" action="/organizations/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Название</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="ООО Вектор или ИП Петров" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Форма</label>
+            <select name="org_type" class="form-select form-select-sm">
+              <option value="OOO">ООО</option>
+              <option value="IP">ИП</option>
+              <option value="OTHER">Другое</option>
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold">ИНН</label>
+            <input type="text" name="inn" class="form-control form-control-sm" placeholder="7701234567">
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Телефон</label>
+            <input type="text" name="phone" class="form-control form-control-sm">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Email</label>
+            <input type="email" name="email" class="form-control form-control-sm">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Руководитель организации</label>
+          <select name="manager_id" class="form-select form-select-sm">
+            <option value="">— Выбрать пользователя —</option>
+            {% for u in all_users %}
+              <option value="{{ u.id }}">{{ u.full_name }} ({{ u.username }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Адрес</label>
+          <input type="text" name="address" class="form-control form-control-sm">
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">Создать организацию</button>
+      </form>
+    </div>
+
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-folder-plus text-primary me-2"></i>Добавить отдел поддержки</h6>
+      <form method="post" action="/departments/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Название отдела</label>
+          <input type="text" name="name" class="form-control form-control-sm" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Руководитель отдела</label>
+          <select name="manager_id" class="form-select form-select-sm">
+            <option value="">— Не выбран —</option>
+            {% for u in all_users if u.is_staff %}
+              <option value="{{ u.id }}">{{ u.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Описание</label>
+          <input type="text" name="description" class="form-control form-control-sm">
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-primary">Создать отдел</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

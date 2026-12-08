@@ -1,0 +1,1847 @@
+{% extends "base.html" %}
+{% set active = 'builder' %}
+{% block title %}Конструктор системы · Hero Desk{% endblock %}
+{% block page_title %}Конструктор системы{% endblock %}
+{% block page_subtitle %}Настройка типов заявок, динамических полей, SLA, Workflow, макетов и прав доступа{% endblock %}
+
+{% macro block_guide(guide_id, text) -%}
+<div class="mt-3 pt-2 border-top">
+  <a class="small text-decoration-none text-info fw-semibold" data-bs-toggle="collapse" href="#{{ guide_id }}" role="button">
+    <i class="bi bi-question-circle me-1"></i>Инструкция по этому блоку
+  </a>
+  <div class="collapse mt-2" id="{{ guide_id }}">
+    <div class="p-2 rounded bg-light border small text-muted">{{ text }}</div>
+  </div>
+</div>
+{%- endmacro %}
+
+{% block content %}
+<ul class="nav nav-pills mb-4 gap-2 flex-wrap">
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'types' }}" href="/admin/builder?tab=types">
+      <i class="bi bi-tags me-1"></i>Типы заявок
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'attributes' }}" href="/admin/builder?tab=attributes">
+      <i class="bi bi-ui-checks-grid me-1"></i>Динамические поля (EAV)
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'sla' }}" href="/admin/builder?tab=sla">
+      <i class="bi bi-stopwatch me-1"></i>Правила SLA
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'workflow' }}" href="/admin/builder?tab=workflow">
+      <i class="bi bi-diagram-3 me-1"></i>Workflow и маршрутизация
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'layouts' }}" href="/admin/builder?tab=layouts">
+      <i class="bi bi-grid-1x2 me-1"></i>Блочный интерфейс
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'graph' }}" href="/admin/builder?tab=graph">
+      <i class="bi bi-diagram-2 me-1"></i>Визуальный граф (Drawflow)
+    </a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {{ 'active' if tab == 'permissions' }}" href="/admin/builder?tab=permissions">
+      <i class="bi bi-shield-lock me-1"></i>Матрица прав
+    </a>
+  </li>
+</ul>
+
+{% if tab == 'types' %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Новый тип заявки</h6>
+      <form method="post" action="/admin/builder/types/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Название</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Например: Инцидент 1С" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Код (латиница)</label>
+            <input type="text" name="code" class="form-control form-control-sm" placeholder="erp_1c">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Иконка Bootstrap</label>
+            <input type="text" name="icon" class="form-control form-control-sm" value="bi-ticket-detailed">
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Workflow</label>
+            <select name="workflow_id" class="form-select form-select-sm" required>
+              {% for wf in workflows %}
+                <option value="{{ wf.id }}">{{ wf.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Приоритет по умолч.</label>
+            <select name="default_priority" class="form-select form-select-sm">
+              {% for p in priorities %}
+                <option value="{{ p }}">{{ priority_labels[p] }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Описание</label>
+          <textarea name="description" class="form-control form-control-sm" rows="2"></textarea>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">Создать тип</button>
+      </form>
+      {{ block_guide('guideTypeCreate', 'Создайте категорию обращения (например, «1С» или «Закупка»). Код можно оставить пустым — он заполнится автоматически.') }}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3">Существующие типы и привязанные поля</h6>
+      {% for tt in ticket_types %}
+        <div class="border rounded-3 p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+              <i class="bi {{ tt.icon }} text-primary me-1"></i>
+              <strong>{{ tt.name }}</strong>
+              <code class="ms-1 small">{{ tt.code }}</code>
+            </div>
+            <span class="badge bg-light text-dark border">{{ tt.workflow.name }}</span>
+          </div>
+          <div class="mb-2 d-flex flex-wrap gap-1">
+            {% for link in tt.type_attributes %}
+              <form method="post" action="/admin/builder/types/detach-attr/{{ link.id }}" class="d-inline">
+                <span class="badge bg-primary-subtle text-primary">
+                  {{ link.attribute.label }}
+                  {% if link.is_required_override or link.attribute.is_required %}*{% endif %}
+                  <button type="submit" class="btn-close btn-close-sm ms-1" style="font-size:0.6rem;" title="Отвязать"></button>
+                </span>
+              </form>
+            {% else %}
+              <span class="small text-muted">Доп. поля не привязаны</span>
+            {% endfor %}
+          </div>
+          <form method="post" action="/admin/builder/types/{{ tt.id }}/attach-attr" class="row g-2 align-items-center">
+            <div class="col-6">
+              <select name="attribute_id" class="form-select form-select-sm" required>
+                <option value="">+ Привязать поле...</option>
+                {% for a in attributes if a.entity_kind == 'ticket' %}
+                  <option value="{{ a.id }}">{{ a.label }} ({{ a.field_type }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-3">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="is_required" value="1" id="req_{{ tt.id }}">
+                <label class="form-check-label small" for="req_{{ tt.id }}">Обяз.</label>
+              </div>
+            </div>
+            <div class="col-3">
+              <button type="submit" class="btn btn-sm btn-outline-primary w-100">Добавить</button>
+            </div>
+          </form>
+        </div>
+      {% endfor %}
+      {{ block_guide('guideTypeList', 'Выберите дополнительное поле из списка и нажмите «Добавить» — оно сразу появится при создании и просмотре заявок этого типа. Галочка «Обяз.» запретит отправку без заполнения поля.') }}
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'attributes' %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Новое поле (без миграций БД)</h6>
+      <form method="post" action="/admin/builder/attributes/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Объект системы</label>
+          <select name="entity_kind" class="form-select form-select-sm">
+            <option value="ticket">Заявка (Ticket)</option>
+            <option value="organization">Организация (ООО / ИП)</option>
+            <option value="department">Отдел поддержки</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Название поля</label>
+          <input type="text" name="label" class="form-control form-control-sm" placeholder="Например: Серийный номер" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Код (латиница)</label>
+            <input type="text" name="code" class="form-control form-control-sm" placeholder="serial_num">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Тип ввода</label>
+            <select name="field_type" class="form-select form-select-sm">
+              {% for ft_code, ft_label in attribute_types %}
+                <option value="{{ ft_code }}">{{ ft_label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Варианты (для выпадающего списка, через запятую)</label>
+          <input type="text" name="choices" class="form-control form-control-sm" placeholder="Вариант 1, Вариант 2, Вариант 3">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Подсказка (placeholder)</label>
+          <input type="text" name="placeholder" class="form-control form-control-sm">
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="is_required" value="1" id="attrReq">
+          <label class="form-check-label small" for="attrReq">Обязательное по умолчанию</label>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary">Создать поле</button>
+      </form>
+      {{ block_guide('guideAttrCreate', 'Создавайте любые поля: текст, число, дата, файл, выбор сотрудника или выпадающий список. Поля для «Организации» и «Отдела» сразу появляются в их карточках, а поля для «Заявки» нужно привязать на вкладке «Типы заявок».') }}
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3">Справочник динамических атрибутов</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr><th>Объект</th><th>Название</th><th>Код</th><th>Тип</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for a in attributes %}
+              <tr>
+                <td>
+                  <span class="badge bg-primary-subtle text-primary">
+                    {% if a.entity_kind == 'organization' %}Организация{% elif a.entity_kind == 'department' %}Отдел{% else %}Заявка{% endif %}
+                  </span>
+                </td>
+                <td class="fw-semibold">{{ a.label }}</td>
+                <td><code>{{ a.code }}</code></td>
+                <td><span class="badge bg-light text-dark border">{{ a.field_type }}</span></td>
+                <td class="text-end">
+                  <form method="post" action="/admin/builder/attributes/{{ a.id }}/delete" onsubmit="return confirm('Удалить поле?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {{ block_guide('guideAttrList', 'При удалении поля его значения также удаляются из карточек. Код поля используется для условной логики в блок-схемах.') }}
+    </div>
+  </div>
+</div>
+
+{% elif tab == 'sla' %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="sd-card p-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-stopwatch text-primary me-2"></i>Настроенные правила SLA и эскалации</h6>
+        <form method="post" action="/admin/builder/sla/check-now">
+          <button type="submit" class="btn btn-sm btn-outline-warning">
+            <i class="bi bi-lightning-charge me-1"></i>Проверить просроченные SLA сейчас
+          </button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead>
+            <tr><th>Правило</th><th>Приоритет</th><th>Тип заявки</th><th>Срок</th><th>Эскалация</th><th>Статус</th><th class="text-end">Действия</th></tr>
+          </thead>
+          <tbody>
+            {% for s in sla_rules %}
+              <tr>
+                <td class="fw-semibold">{{ s.name }}</td>
+                <td><span class="badge bg-light text-dark border">{{ priority_labels.get(s.priority, s.priority) }}</span></td>
+                <td>{{ s.ticket_type.name if s.ticket_type else 'Все типы' }}</td>
+                <td><strong>{{ s.resolution_hours }} ч</strong></td>
+                <td>{{ s.escalate_department.name if s.escalate_department else 'Руководителю отдела' }}</td>
+                <td>
+                  <span class="badge {{ 'bg-success-subtle text-success' if s.is_active else 'bg-secondary-subtle text-secondary' }}">
+                    {{ 'Активно' if s.is_active else 'Пауза' }}
+                  </span>
+                </td>
+                <td class="text-end text-nowrap">
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                          data-bs-toggle="modal" data-bs-target="#editSlaModal"
+                          onclick='openEditSla({{ s.id }}, {{ s.name|tojson }}, {{ s.priority|tojson }}, {{ (s.ticket_type_id or "")|tojson }}, {{ s.resolution_hours }}, {{ (s.escalate_to_department_id or "")|tojson }}, {{ s.is_active|tojson }})'
+                          title="Редактировать SLA">
+                    <i class="bi bi-pencil"></i> Редактировать
+                  </button>
+                  <form method="post" action="/admin/builder/sla/{{ s.id }}/delete" class="d-inline" onsubmit="return confirm('Удалить правило SLA?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" class="text-muted text-center py-3">Правила SLA ещё не созданы.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {{ block_guide('guideSlaList', 'SLA автоматически рассчитывает крайний срок решения при создании заявки и при смене её приоритета. Если срок истёк, заявка помечается «SLA просрочен» и передаётся в выбранный отдел эскалации (или руководителю текущего отдела).') }}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3"><i class="bi bi-plus-circle text-primary me-2"></i>Новое правило SLA</h6>
+      <form method="post" action="/admin/builder/sla/create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Название правила</label>
+          <input type="text" name="name" class="form-control form-control-sm" placeholder="Например: Критичный сбой 1С" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Приоритет</label>
+            <select name="priority" class="form-select form-select-sm">
+              {% for p in priorities %}<option value="{{ p }}">{{ priority_labels[p] }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Срок (часов)</label>
+            <input type="number" name="resolution_hours" class="form-control form-control-sm" value="8" min="1" required>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Тип заявки</label>
+          <select name="ticket_type_id" class="form-select form-select-sm">
+            <option value="">Для всех типов</option>
+            {% for tt in ticket_types %}<option value="{{ tt.id }}">{{ tt.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Эскалация при просрочке</label>
+          <select name="escalate_to_department_id" class="form-select form-select-sm">
+            <option value="">Назначить руководителю текущего отдела</option>
+            {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-sm btn-primary w-100">Создать правило SLA</button>
+      </form>
+      {{ block_guide('guideSlaCreate', 'Совет: если задать правило для конкретного типа заявки (например, «Сеть и VPN»), оно будет иметь приоритет над общим правилом «Для всех типов».') }}
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="editSlaModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Редактировать правило SLA</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="editSlaForm" action="">
+        <div class="modal-body small">
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Название</label>
+            <input type="text" name="name" id="sla_edit_name" class="form-control form-control-sm" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label fw-semibold">Приоритет</label>
+              <select name="priority" id="sla_edit_prio" class="form-select form-select-sm">
+                {% for p in priorities %}<option value="{{ p }}">{{ priority_labels[p] }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-semibold">Срок (часов)</label>
+              <input type="number" name="resolution_hours" id="sla_edit_hours" class="form-control form-control-sm" min="1" required>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Тип заявки</label>
+            <select name="ticket_type_id" id="sla_edit_type" class="form-select form-select-sm">
+              <option value="">Для всех типов</option>
+              {% for tt in ticket_types %}<option value="{{ tt.id }}">{{ tt.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Эскалация в отдел</label>
+            <select name="escalate_to_department_id" id="sla_edit_dept" class="form-select form-select-sm">
+              <option value="">Руководителю текущего отдела</option>
+              {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" name="is_active" value="1" id="sla_edit_active">
+            <label class="form-check-label" for="sla_edit_active">Правило активно</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-sm btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+  function openEditSla(id, name, prio, typeId, hours, deptId, isActive) {
+    document.getElementById('editSlaForm').action = '/admin/builder/sla/' + id + '/update';
+    document.getElementById('sla_edit_name').value = name;
+    document.getElementById('sla_edit_prio').value = prio;
+    document.getElementById('sla_edit_type').value = typeId;
+    document.getElementById('sla_edit_hours').value = hours;
+    document.getElementById('sla_edit_dept').value = deptId;
+    document.getElementById('sla_edit_active').checked = !!isActive;
+  }
+</script>
+
+{% elif tab == 'workflow' %}
+<div class="sd-card p-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="small fw-bold text-primary"><i class="bi bi-funnel me-1"></i>Маршрутизация для типа заявки:</span>
+    <select class="form-select form-select-sm w-auto" onchange="window.location='/admin/builder?tab=workflow&wf_type_id=' + this.value;">
+      <option value="" {% if not sel_wf_type_id %}selected{% endif %}>Общая схема (для всех типов)</option>
+      {% for tt in ticket_types %}
+        <option value="{{ tt.id }}" {% if sel_wf_type_id == tt.id %}selected{% endif %}>{{ tt.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% if not wf_graph and sel_wf_type_id %}
+    <form method="post" action="/admin/builder/workflow/create-type-graph" class="d-flex align-items-center gap-2">
+      <input type="hidden" name="ticket_type_id" value="{{ sel_wf_type_id }}">
+      <span class="small text-muted">Сейчас используется общая схема.</span>
+      <button type="submit" class="btn btn-sm btn-primary">
+        <i class="bi bi-plus-circle me-1"></i>Создать индивидуальную схему
+      </button>
+    </form>
+  {% endif %}
+</div>
+
+{% if wf_graph %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css">
+<style>
+  #wf-drawflow {
+    width: 100%;
+    height: 410px;
+    background: #f8fafc;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    position: relative;
+  }
+  .drawflow .drawflow-node {
+    background: #fff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 0.6rem;
+    width: 220px;
+    padding: 0;
+  }
+  .drawflow .drawflow-node.selected {
+    background: #ffffff !important;
+    border-color: #2f5bea !important;
+    box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.18);
+  }
+  .df-node-head { padding: 5px 10px; font-size: 0.76rem; font-weight: 700; border-bottom: 1px solid #eef2f7; border-radius: 0.55rem 0.55rem 0 0; }
+  .df-node-body { padding: 8px 10px; font-size: 0.74rem; }
+  .drawflow-node.condition .outputs .output_1 { background: #198754 !important; border-color: #fff !important; }
+  .drawflow-node.condition .outputs .output_2 { background: #dc3545 !important; border-color: #fff !important; }
+  .df-toolbar { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 4px; }
+</style>
+
+<div class="sd-card p-3 mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 text-primary me-2"></i>Визуальная блок-схема маршрутизации</h6>
+    {% if wf_graph_version %}
+      <span class="badge bg-success">v{{ wf_graph_version.version_number }} · {{ wf_graph_version.status }}</span>
+    {% endif %}
+    <div class="ms-auto d-flex flex-wrap gap-1">
+      <button type="button" class="btn btn-sm btn-outline-success" onclick="wfAddNode('state')">+ Статус</button>
+      <button type="button" class="btn btn-sm btn-outline-warning" onclick="wfAddNode('condition')">+ Условие (Да/Нет)</button>
+      <button type="button" class="btn btn-sm btn-outline-primary" onclick="wfAddNode('action')">+ Действие</button>
+      <button type="button" class="btn btn-sm btn-success ms-2" onclick="wfSubmitGraph()">
+        <i class="bi bi-cloud-upload me-1"></i>Сохранить и опубликовать
+      </button>
+    </div>
+  </div>
+  <div class="row g-3">
+    <div class="col-lg-8 position-relative">
+      <div class="df-toolbar">
+        <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="wfEditor.zoom_out()" title="Уменьшить">−</button>
+        <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="wfEditor.zoom_reset()" title="100%">100%</button>
+        <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="wfEditor.zoom_in()" title="Увеличить">+</button>
+      </div>
+      <div id="wf-drawflow"></div>
+      <div class="small text-muted mt-1">
+        <span class="badge bg-success-subtle text-success me-1">● Зелёный выход</span> ветка «Да» ·
+        <span class="badge bg-danger-subtle text-danger ms-1">● Красный выход</span> ветка «Нет» (у блока Условие)
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="border rounded-3 p-3 bg-light h-100" id="wf-inspector">
+        <h6 class="fw-bold small mb-2"><i class="bi bi-sliders me-1 text-primary"></i>Свойства выбранного блока</h6>
+        <div id="wf-inspector-empty" class="small text-muted">
+          Нажмите на любой блок на схеме или добавьте новый кнопками выше, чтобы настроить его параметры без кода.
+        </div>
+        <div id="wf-inspector-form" class="d-none small">
+          <div class="mb-2"><span class="badge bg-secondary" id="wf-insp-type-badge"></span></div>
+
+          <div id="wf-fields-state" class="d-none">
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Название этапа</label>
+              <input type="text" id="wf_in_state_name" class="form-control form-control-sm" oninput="wfApplyInspector()">
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Связанный статус</label>
+              <select id="wf_in_state_code" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                {% for st in all_statuses %}
+                  <option value="{{ st.code }}">{{ st.name }} ({{ st.code }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div id="wf-fields-condition" class="d-none">
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Если поле</label>
+              <select id="wf_in_cond_field" class="form-select form-select-sm" onchange="wfApplyInspector(true)">
+                <option value="priority">Приоритет заявки</option>
+                <option value="ticket_type_code">Тип заявки</option>
+                <option value="status_code">Текущий статус</option>
+                <option value="author_role">Роль автора</option>
+                {% for a in attributes if a.entity_kind == 'ticket' %}
+                  <option value="attr.{{ a.code }}">Поле: {{ a.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Условие</label>
+              <select id="wf_in_cond_op" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                <option value="eq">равно (=)</option>
+                <option value="neq">не равно (!=)</option>
+                <option value="contains">содержит</option>
+                <option value="not_empty">заполнено</option>
+                <option value="is_empty">пусто</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Значение</label>
+              <select id="wf_in_cond_val_sel" class="form-select form-select-sm" onchange="wfApplyInspector()"></select>
+              <input type="text" id="wf_in_cond_val_txt" class="form-control form-control-sm d-none" placeholder="Введите значение..." oninput="wfApplyInspector()">
+            </div>
+          </div>
+
+          <div id="wf-fields-action" class="d-none">
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Название блока</label>
+              <input type="text" id="wf_in_act_name" class="form-control form-control-sm" oninput="wfApplyInspector()">
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Назначить отдел</label>
+              <select id="wf_in_act_dept" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                <option value="">— Не менять —</option>
+                {% for d in departments %}
+                  <option value="{{ d.id }}">{{ d.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Назначить исполнителя</label>
+              <select id="wf_in_act_user" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                <option value="">— Не менять —</option>
+                {% for u in staff_users %}
+                  <option value="{{ u.id }}">{{ u.full_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Установить приоритет</label>
+              <select id="wf_in_act_prio" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                <option value="">— Не менять —</option>
+                {% for p in priorities %}
+                  <option value="{{ p }}">{{ priority_labels[p] }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label fw-semibold mb-1">Перевести в статус</label>
+              <select id="wf_in_act_status" class="form-select form-select-sm" onchange="wfApplyInspector()">
+                <option value="">— Не менять —</option>
+                {% for st in all_statuses %}
+                  <option value="{{ st.code }}">{{ st.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <hr class="my-2">
+          <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="wfDeleteSelected()">
+            <i class="bi bi-trash me-1"></i>Удалить этот блок
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <form method="post" action="/admin/builder/graph/{{ wf_graph.id }}/save" id="wfSaveForm">
+    <input type="hidden" name="graph_json_text" id="wf_json_text">
+    <input type="hidden" name="publish" value="1">
+  </form>
+  {{ block_guide('guideWfCanvas', 'Пример: протяните стрелку от «Старт» к «Условию» (Приоритет = Критический), затем от зелёного кружка «Да» к «Действию» (Назначить отдел: ИТ-поддержка), а от красного «Нет» — к другому действию. Нажмите «Сохранить и опубликовать».') }}
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+<script>
+  const wfEditor = new Drawflow(document.getElementById('wf-drawflow'));
+  wfEditor.reroute = true;
+  wfEditor.start();
+  const wfInit = {{ (wf_graph_version.graph_json if wf_graph_version else {'nodes': [], 'edges': []})|tojson }};
+  const wfDeptNames = {{ dept_names|tojson }};
+  const wfUserNames = {{ user_names|tojson }};
+  const wfStatusNames = {{ status_names|tojson }};
+  const wfTypeNames = {{ type_names|tojson }};
+  const wfPrioNames = {{ priority_labels|tojson }};
+  const wfAttrOptions = {{ attr_options_map|tojson }};
+  const wfValueChoices = {
+    priority: [{% for p in priorities %}{ val: {{ p|tojson }}, text: {{ priority_labels[p]|tojson }} },{% endfor %}],
+    ticket_type_code: [{% for tt in ticket_types %}{ val: {{ tt.code|tojson }}, text: {{ tt.name|tojson }} },{% endfor %}],
+    status_code: [{% for st in all_statuses %}{ val: {{ st.code|tojson }}, text: {{ st.name|tojson }} },{% endfor %}],
+    author_role: [{% for r in role_defs %}{ val: {{ r.code|tojson }}, text: {{ r.name|tojson }} },{% endfor %}],
+  };
+  const wfFieldNames = {
+    priority: 'Приоритет',
+    ticket_type_code: 'Тип заявки',
+    status_code: 'Статус',
+    author_role: 'Роль автора',
+    {% for a in attributes if a.entity_kind == 'ticket' %}
+      {{ ('attr.' ~ a.code)|tojson }}: {{ a.label|tojson }},
+    {% endfor %}
+  };
+  const wfOpNames = { eq: 'равно', neq: 'не равно', contains: 'содержит', not_empty: 'заполнено', is_empty: 'пусто' };
+  let wfSelectedId = null;
+
+  function wfNodeSummary(type, data) {
+    if (type === 'condition') {
+      const f = escHtml(wfFieldNames[data.field] || data.field || '—');
+      const op = escHtml(wfOpNames[data.op] || data.op || '=');
+      let valLabel = data.value || '';
+      if (data.field === 'priority') valLabel = wfPrioNames[data.value] || valLabel;
+      else if (data.field === 'ticket_type_code') valLabel = wfTypeNames[data.value] || valLabel;
+      else if (data.field === 'status_code') valLabel = wfStatusNames[data.value] || valLabel;
+      return `Если <strong>${f}</strong> ${op} «${escHtml(valLabel)}»`;
+    }
+    if (type === 'action') {
+      const parts = [];
+      if (data.set_department_id) parts.push('Отдел: ' + escHtml(wfDeptNames[String(data.set_department_id)] || ('#' + data.set_department_id)));
+      if (data.set_assignee_id) parts.push('Исполнитель: ' + escHtml(wfUserNames[String(data.set_assignee_id)] || ('#' + data.set_assignee_id)));
+      if (data.set_priority) parts.push('Приоритет: ' + escHtml(wfPrioNames[data.set_priority] || data.set_priority));
+      if (data.set_status_code) parts.push('Статус: ' + escHtml(wfStatusNames[data.set_status_code] || data.set_status_code));
+      return parts.length ? parts.join('<br>') : 'Выберите действие справа';
+    }
+    return `Статус: <strong>${escHtml(wfStatusNames[data.status_code] || data.status_code || 'Новая')}</strong>`;
+  }
+
+  function wfNodeHtml(type, data) {
+    const map = {
+      state: ['bg-success-subtle text-success', 'Статус / Старт'],
+      condition: ['bg-warning-subtle text-warning-emphasis', 'Условие (Да/Нет)'],
+      action: ['bg-primary-subtle text-primary', 'Действие (То)'],
+    };
+    const [cls, lbl] = map[type] || ['bg-light text-dark', escHtml(type)];
+    const title = escHtml(data.name || (type === 'condition' ? 'Проверка условия' : 'Блок'));
+    return `<div class="df-node-head ${cls}">${lbl}</div>` +
+           `<div class="df-node-body"><strong>${title}</strong><br><span class="text-muted">${wfNodeSummary(type, data)}</span></div>`;
+  }
+
+  const wfIdMap = {};
+  (wfInit.nodes || []).forEach((n) => {
+    const ntype = n.type || 'state';
+    const outPorts = ntype === 'condition' ? 2 : 1;
+    const dfId = wfEditor.addNode(
+      ntype, 1, outPorts, n.x || 60, n.y || 80, ntype,
+      { nodeType: ntype, data: n.data || {} },
+      wfNodeHtml(ntype, n.data || {})
+    );
+    wfIdMap[String(n.id)] = dfId;
+  });
+  (wfInit.edges || []).forEach((e) => {
+    if (wfIdMap[String(e.source)] && wfIdMap[String(e.target)]) {
+      const port = (String(e.action || '').toLowerCase() === 'false') ? 'output_2' : 'output_1';
+      try { wfEditor.addConnection(wfIdMap[String(e.source)], wfIdMap[String(e.target)], port, 'input_1'); } catch (err) {}
+    }
+  });
+
+  function wfSyncCondValueWidget(fieldVal, currentVal) {
+    const sel = document.getElementById('wf_in_cond_val_sel');
+    const txt = document.getElementById('wf_in_cond_val_txt');
+    let choices = wfValueChoices[fieldVal] || null;
+    if (!choices && wfAttrOptions[fieldVal]) {
+      const info = wfAttrOptions[fieldVal];
+      if (info.field_type === 'select' && info.choices && info.choices.length) {
+        choices = info.choices.map(c => ({ val: c, text: c }));
+      } else if (info.field_type === 'checkbox') {
+        choices = [{ val: 'true', text: 'Да (отмечено)' }, { val: 'false', text: 'Нет' }];
+      }
+    }
+    if (choices && choices.length) {
+      sel.classList.remove('d-none');
+      txt.classList.add('d-none');
+      sel.innerHTML = choices.map(c => `<option value="${escHtml(c.val)}">${escHtml(c.text)}</option>`).join('');
+      if (currentVal !== undefined && currentVal !== null) sel.value = String(currentVal);
+      if (!sel.value && choices.length) sel.value = choices[0].val;
+    } else {
+      sel.classList.add('d-none');
+      txt.classList.remove('d-none');
+      txt.value = currentVal || '';
+    }
+  }
+
+  wfEditor.on('nodeSelected', function(id) {
+    wfSelectedId = id;
+    const node = wfEditor.getNodeFromId(id);
+    const type = (node.data && node.data.nodeType) || node.name || 'state';
+    const data = (node.data && node.data.data) || {};
+
+    document.getElementById('wf-inspector-empty').classList.add('d-none');
+    document.getElementById('wf-inspector-form').classList.remove('d-none');
+    document.getElementById('wf-insp-type-badge').textContent = type.toUpperCase();
+    ['state', 'condition', 'action'].forEach(t => document.getElementById('wf-fields-' + t).classList.add('d-none'));
+
+    if (type === 'state') {
+      document.getElementById('wf-fields-state').classList.remove('d-none');
+      document.getElementById('wf_in_state_name').value = data.name || '';
+      document.getElementById('wf_in_state_code').value = data.status_code || 'new';
+    } else if (type === 'condition') {
+      document.getElementById('wf-fields-condition').classList.remove('d-none');
+      const fval = data.field || 'priority';
+      document.getElementById('wf_in_cond_field').value = fval;
+      document.getElementById('wf_in_cond_op').value = data.op || 'eq';
+      wfSyncCondValueWidget(fval, data.value || '');
+    } else if (type === 'action') {
+      document.getElementById('wf-fields-action').classList.remove('d-none');
+      document.getElementById('wf_in_act_name').value = data.name || 'Действие';
+      document.getElementById('wf_in_act_dept').value = data.set_department_id || '';
+      document.getElementById('wf_in_act_user').value = data.set_assignee_id || '';
+      document.getElementById('wf_in_act_prio').value = data.set_priority || '';
+      document.getElementById('wf_in_act_status').value = data.set_status_code || '';
+    }
+  });
+
+  function wfApplyInspector(fromFieldChange) {
+    if (!wfSelectedId) return;
+    const node = wfEditor.getNodeFromId(wfSelectedId);
+    const type = (node.data && node.data.nodeType) || node.name || 'state';
+    let data = {};
+    if (type === 'state') {
+      data = {
+        name: document.getElementById('wf_in_state_name').value,
+        status_code: document.getElementById('wf_in_state_code').value,
+      };
+    } else if (type === 'condition') {
+      const fval = document.getElementById('wf_in_cond_field').value;
+      if (fromFieldChange) wfSyncCondValueWidget(fval, '');
+      const sel = document.getElementById('wf_in_cond_val_sel');
+      const txt = document.getElementById('wf_in_cond_val_txt');
+      const val = !sel.classList.contains('d-none') ? sel.value : txt.value;
+      data = { field: fval, op: document.getElementById('wf_in_cond_op').value, value: val };
+    } else if (type === 'action') {
+      const deptVal = document.getElementById('wf_in_act_dept').value;
+      const usrVal = document.getElementById('wf_in_act_user').value;
+      data = {
+        name: document.getElementById('wf_in_act_name').value,
+        set_department_id: deptVal ? parseInt(deptVal, 10) : null,
+        set_assignee_id: usrVal ? parseInt(usrVal, 10) : null,
+        set_priority: document.getElementById('wf_in_act_prio').value,
+        set_status_code: document.getElementById('wf_in_act_status').value,
+      };
+    }
+    wfEditor.updateNodeDataFromId(wfSelectedId, { nodeType: type, data });
+    const nodeEl = document.querySelector('#node-' + wfSelectedId + ' .drawflow_content_node');
+    if (nodeEl) nodeEl.innerHTML = wfNodeHtml(type, data);
+  }
+
+  function wfAddNode(type) {
+    const defaults = {
+      state: { name: 'Новый этап', status_code: 'new' },
+      condition: { field: 'priority', op: 'eq', value: 'critical' },
+      action: { name: 'Назначить отдел', set_department_id: null, set_priority: '', set_status_code: '' },
+    };
+    const data = defaults[type] || {};
+    const outPorts = type === 'condition' ? 2 : 1;
+    const newId = wfEditor.addNode(type, 1, outPorts, 140, 120, type, { nodeType: type, data }, wfNodeHtml(type, data));
+    wfEditor.trigger('nodeSelected', newId);
+  }
+
+  function wfDeleteSelected() {
+    if (!wfSelectedId) return;
+    wfEditor.removeNodeId('node-' + wfSelectedId);
+    wfSelectedId = null;
+    document.getElementById('wf-inspector-form').classList.add('d-none');
+    document.getElementById('wf-inspector-empty').classList.remove('d-none');
+  }
+
+  function wfSubmitGraph() {
+    const exp = wfEditor.export();
+    const raw = (exp.drawflow && exp.drawflow.Home && exp.drawflow.Home.data) || {};
+    const nodes = [], edges = [];
+    Object.values(raw).forEach((n) => {
+      const d = n.data || {};
+      nodes.push({ id: 'wf' + n.id, type: d.nodeType || n.name || 'state', x: Math.round(n.pos_x || 0), y: Math.round(n.pos_y || 0), data: d.data || {} });
+      const outs1 = (n.outputs && n.outputs.output_1 && n.outputs.output_1.connections) || [];
+      outs1.forEach((c) => edges.push({ id: 'we1_' + n.id + '_' + c.node, source: 'wf' + n.id, target: 'wf' + c.node, action: 'true' }));
+      const outs2 = (n.outputs && n.outputs.output_2 && n.outputs.output_2.connections) || [];
+      outs2.forEach((c) => edges.push({ id: 'we2_' + n.id + '_' + c.node, source: 'wf' + n.id, target: 'wf' + c.node, action: 'false' }));
+    });
+    document.getElementById('wf_json_text').value = JSON.stringify({ nodes, edges });
+    document.getElementById('wfSaveForm').submit();
+  }
+</script>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sd-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-circle-half text-primary me-2"></i>Статусы заявок</h6>
+      {% for wf in workflows %}
+        <div class="mb-3">
+          <div class="d-flex flex-column gap-2 mb-3">
+            {% for st in wf.statuses %}
+              <div class="d-flex justify-content-between align-items-center border rounded-2 px-2 py-1">
+                <div>
+                  <span class="badge badge-soft {{ st.badge_class }}">{{ st.name }}</span>
+                  <span class="small text-muted ms-1">
+                    · порядок: {{ st.sort_order }}
+                    {% if st.is_initial %}· Начальный{% endif %}
+                    {% if st.is_resolved_state %}· Решена{% endif %}
+                    {% if st.is_closed_state %}· Закрыта{% endif %}
+                  </span>
+                </div>
+                <div class="d-flex gap-1">
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                          data-bs-toggle="modal" data-bs-target="#editStatusModal"
+                          onclick='openEditStatus({{ st.id }}, {{ st.name|tojson }}, {{ st.badge_class|tojson }}, {{ st.is_initial|tojson }}, {{ st.is_resolved_state|tojson }}, {{ st.is_closed_state|tojson }}, {{ st.sort_order }})'>
+                    <i class="bi bi-pencil"></i> Редактировать
+                  </button>
+                  <form method="post" action="/admin/builder/workflow/status/{{ st.id }}/delete" onsubmit="return confirm('Удалить статус «{{ st.name }}»?');">
+                    <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Удалить статус"><i class="bi bi-trash"></i></button>
+                  </form>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <form method="post" action="/admin/builder/workflow/status/create" class="row g-2">
+            <input type="hidden" name="workflow_id" value="{{ wf.id }}">
+            <div class="col-8">
+              <input type="text" name="name" class="form-control form-control-sm" placeholder="Название нового статуса (напр. На согласовании)" required>
+            </div>
+            <div class="col-4">
+              <button type="submit" class="btn btn-sm btn-outline-primary w-100">+ Добавить статус</button>
+            </div>
+          </form>
+        </div>
+      {% endfor %}
+      {{ block_guide('guideStatuses', 'Нажмите «Редактировать» рядом с любым статусом, чтобы сменить его название, цвет или порядок отображения (меньшее число = статус отображается раньше в списках).') }}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sd-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-arrow-left-right text-primary me-2"></i>Кнопки переходов между статусами</h6>
+      {% for wf in workflows %}
+        <ul class="list-group list-group-flush small mb-3">
+          {% for tr in wf.transitions %}
+            <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <strong>«{{ tr.name }}»</strong>: {{ tr.from_status.name }} → {{ tr.to_status.name }}
+                <span class="badge bg-light text-secondary border ms-1">{{ tr.allowed_roles_json|join(', ') }}</span>
+              </div>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2"
+                        data-bs-toggle="modal" data-bs-target="#editTransitionModal"
+                        onclick='openEditTransition({{ tr.id }}, {{ tr.name|tojson }}, {{ tr.from_status_id }}, {{ tr.to_status_id }}, {{ tr.button_style|tojson }}, {{ (tr.allowed_roles_json|join(","))|tojson }})'>
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <form method="post" action="/admin/builder/workflow/transition/{{ tr.id }}/delete" onsubmit="return confirm('Удалить переход «{{ tr.name }}»?');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+        <form method="post" action="/admin/builder/workflow/transition/create" class="row g-2">
+          <input type="hidden" name="workflow_id" value="{{ wf.id }}">
+          <div class="col-6">
+            <select name="from_status_id" class="form-select form-select-sm" required>
+              {% for st in wf.statuses %}<option value="{{ st.id }}">Из: {{ st.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <select name="to_status_id" class="form-select form-select-sm" required>
+              {% for st in wf.statuses %}<option value="{{ st.id }}">В: {{ st.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-5">
+            <input type="text" name="name" class="form-control form-control-sm" placeholder="Название кнопки" required>
+          </div>
+          <div class="col-4">
+            <select name="allowed_roles" class="form-select form-select-sm">
+              <option value="operator,admin">Операторы и Админ</option>
+              <option value="author,admin">Автор и Админ</option>
+              <option value="admin">Только Админ</option>
+            </select>
+          </div>
+          <div class="col-3">
+            <button type="submit" class="btn btn-sm btn-outline-primary w-100">+ Переход</button>
+          </div>
+        </form>
+      {% endfor %}
+      {{ block_guide('guideTransitions', 'Эти кнопки появляются в карточке заявки (в сайдбаре). Вы можете настроить, кто именно видит кнопку перехода: автор заявки, операторы или только администратор.') }}
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="editStatusModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Редактировать статус</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="editStatusForm" action="">
+        <div class="modal-body small">
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Название статуса</label>
+            <input type="text" name="name" id="st_edit_name" class="form-control form-control-sm" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-7">
+              <label class="form-label fw-semibold">Цвет бейджа</label>
+              <select name="badge_class" id="st_edit_badge" class="form-select form-select-sm">
+                <option value="bg-primary-subtle text-primary">Синий</option>
+                <option value="bg-warning-subtle text-warning-emphasis">Жёлтый</option>
+                <option value="bg-info-subtle text-info-emphasis">Голубой</option>
+                <option value="bg-success-subtle text-success">Зелёный</option>
+                <option value="bg-danger-subtle text-danger">Красный</option>
+                <option value="bg-secondary-subtle text-secondary">Серый</option>
+              </select>
+            </div>
+            <div class="col-5">
+              <label class="form-label fw-semibold">Порядок</label>
+              <input type="number" name="sort_order" id="st_edit_order" class="form-control form-control-sm">
+              <div class="form-text" style="font-size:0.7rem;">Позиция в списке (10, 20, 30...)</div>
+            </div>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="is_initial" value="1" id="st_edit_init">
+            <label class="form-check-label" for="st_edit_init">Начальный статус (при создании заявки)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="is_resolved_state" value="1" id="st_edit_res">
+            <label class="form-check-label" for="st_edit_res">Статус «Решена» (фиксирует время решения)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="is_closed_state" value="1" id="st_edit_cls">
+            <label class="form-check-label" for="st_edit_cls">Закрытый (финальный) статус</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-sm btn-primary">Сохранить статус</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="editTransitionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Редактировать кнопку перехода</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="editTransitionForm" action="">
+        <div class="modal-body small">
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Название кнопки</label>
+            <input type="text" name="name" id="tr_edit_name" class="form-control form-control-sm" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label fw-semibold">Из статуса</label>
+              <select name="from_status_id" id="tr_edit_from" class="form-select form-select-sm" required>
+                {% for st in all_statuses %}<option value="{{ st.id }}">{{ st.name }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-semibold">В статус</label>
+              <select name="to_status_id" id="tr_edit_to" class="form-select form-select-sm" required>
+                {% for st in all_statuses %}<option value="{{ st.id }}">{{ st.name }}</option>{% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label fw-semibold">Кому доступна кнопка</label>
+              <select name="allowed_roles" id="tr_edit_roles" class="form-select form-select-sm">
+                <option value="operator,admin">Операторы и Админ</option>
+                <option value="author,admin">Автор и Админ</option>
+                <option value="operator,admin,author">Операторы, Автор и Админ</option>
+                <option value="admin">Только Админ</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label fw-semibold">Цвет кнопки</label>
+              <select name="button_style" id="tr_edit_style" class="form-select form-select-sm">
+                <option value="btn-primary">Синяя (основная)</option>
+                <option value="btn-success">Зелёная</option>
+                <option value="btn-outline-info">Голубая</option>
+                <option value="btn-outline-warning">Жёлтая</option>
+                <option value="btn-outline-danger">Красная</option>
+                <option value="btn-secondary">Серая</option>
+                <option value="btn-outline-primary">Контурная синяя</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-sm btn-primary">Сохранить переход</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openEditStatus(id, name, badge, isInit, isRes, isCls, order) {
+    document.getElementById('editStatusForm').action = '/admin/builder/workflow/status/' + id + '/update';
+    document.getElementById('st_edit_name').value = name;
+    document.getElementById('st_edit_badge').value = badge;
+    document.getElementById('st_edit_init').checked = !!isInit;
+    document.getElementById('st_edit_res').checked = !!isRes;
+    document.getElementById('st_edit_cls').checked = !!isCls;
+    document.getElementById('st_edit_order').value = order;
+  }
+  function openEditTransition(id, name, fromId, toId, style, rolesCsv) {
+    document.getElementById('editTransitionForm').action = '/admin/builder/workflow/transition/' + id + '/update';
+    document.getElementById('tr_edit_name').value = name;
+    document.getElementById('tr_edit_from').value = fromId;
+    document.getElementById('tr_edit_to').value = toId;
+    document.getElementById('tr_edit_style').value = style || 'btn-outline-primary';
+    const roleSel = document.getElementById('tr_edit_roles');
+    const norm = rolesCsv.split(',').map(s => s.trim()).filter(Boolean).join(',');
+    roleSel.value = norm;
+    if (!roleSel.value) roleSel.value = 'operator,admin';
+  }
+</script>
+
+{% elif tab == 'layouts' %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="sd-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-grid-1x2 text-primary me-2"></i>Визуальный конструктор блоков и полей</h6>
+        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetVisualLayout()">Сбросить к стандартному</button>
+      </div>
+      <form method="post" action="/admin/builder/layouts/save" id="visualLayoutForm" onsubmit="syncLayoutJson()">
+        <input type="hidden" name="layout_id" id="layout_id" value="">
+        <input type="hidden" name="layout_json_text" id="layout_json_text" value="">
+        <div class="row g-2 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Название макета</label>
+            <input type="text" name="name" id="layout_name" class="form-control form-control-sm" value="Новый макет карточки" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Страница</label>
+            <select name="page_kind" id="layout_page_kind" class="form-select form-select-sm" onchange="onPageKindChange()">
+              <option value="ticket_detail">Заявка (просмотр)</option>
+              <option value="ticket_create">Заявка (создание)</option>
+              <option value="organization_detail">Организация</option>
+              <option value="department_detail">Отдел</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Сетка</label>
+            <select name="preset" id="layout_preset" class="form-select form-select-sm" onchange="renderVisualZones()">
+              {% for p_key, p_info in grid_presets.items() %}
+                <option value="{{ p_key }}">{{ p_info.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Тип заявки</label>
+            <select name="ticket_type_id" id="layout_type_id" class="form-select form-select-sm">
+              <option value="">Все типы</option>
+              {% for tt in ticket_types %}<option value="{{ tt.id }}">{{ tt.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold">Роль</label>
+            <select name="role" id="layout_role" class="form-select form-select-sm">
+              <option value="">Все роли</option>
+              {% for r in role_defs %}<option value="{{ r.code }}">{{ r.name }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3" id="live-preview-grid">
+          <div class="col-md-7" id="preview-col-main">
+            <div class="p-3 rounded-3 bg-light border h-100"
+                 ondragover="event.preventDefault()" ondrop="dropBlockToZone(event, 'main')">
+              <div class="small fw-bold text-primary mb-2"><i class="bi bi-layout-text-window me-1"></i>Основная зона (main) — перетащите блоки</div>
+              <div id="zone-main-list" class="d-flex flex-column gap-2"></div>
+            </div>
+          </div>
+          <div class="col-md-5" id="preview-col-sidebar">
+            <div class="p-3 rounded-3 bg-light border h-100"
+                 ondragover="event.preventDefault()" ondrop="dropBlockToZone(event, 'sidebar')">
+              <div class="small fw-bold text-secondary mb-2"><i class="bi bi-layout-sidebar-reverse me-1"></i>Сайдбар (sidebar) — перетащите блоки</div>
+              <div id="zone-sidebar-list" class="d-flex flex-column gap-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Сохранить макет</button>
+      </form>
+
+      <hr class="my-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="bi bi-eye text-primary me-2"></i>Живой мини-макет страницы (в реальном времени)</h6>
+        <span class="badge bg-light text-muted border">Так страницу увидит пользователь</span>
+      </div>
+      <div class="p-3 rounded-3 border bg-light" id="live-card-mockup"></div>
+      {{ block_guide('guideLayouts', 'Перетаскивайте блоки мышью между колонками или используйте стрелки ↑/↓/⇄. Можно переименовать заголовок любого блока и отметить, какие поля EAV показывать внутри. При сохранении макет автоматически синхронизируется с Визуальным графом.') }}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="sd-card p-4">
+      <h6 class="fw-bold mb-3">Сохранённые макеты</h6>
+      {% for l in layouts %}
+        <div class="border rounded-3 p-3 mb-2">
+          <div class="small mb-2">
+            <div class="fw-bold">{{ l.name }}</div>
+            <div class="text-muted">
+              <code>{{ l.page_kind }}</code> ·
+              {{ l.ticket_type.name if l.ticket_type else 'Все типы' }} ·
+              <code>{{ l.layout_json.get('grid', {}).get('preset', '2-col') }}</code>
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1"
+                    onclick='loadLayout({{ l.id }}, {{ l.name|tojson }}, {{ l.page_kind|tojson }}, {{ (l.ticket_type_id or "")|tojson }}, {{ (l.role or "")|tojson }}, {{ l.layout_json|tojson }})'>
+              Загрузить в редактор
+            </button>
+            <form method="post" action="/admin/builder/layouts/{{ l.id }}/delete">
+              <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+<script>
+  const allAttrDefs = [
+    {% for a in attributes %}
+      { code: {{ a.code|tojson }}, label: {{ a.label|tojson }}, entity_kind: {{ a.entity_kind|tojson }} },
+    {% endfor %}
+  ];
+  const layoutDefaultsMap = {{ layout_defaults_map|tojson }};
+  let currentLayoutObj = JSON.parse(JSON.stringify(layoutDefaultsMap.ticket_detail));
+  let draggedBlockId = null;
+
+  function onPageKindChange() {
+    const kind = document.getElementById('layout_page_kind').value;
+    if (!document.getElementById('layout_id').value && layoutDefaultsMap[kind]) {
+      currentLayoutObj = JSON.parse(JSON.stringify(layoutDefaultsMap[kind]));
+      document.getElementById('layout_preset').value = (currentLayoutObj.grid && currentLayoutObj.grid.preset) || '2-col';
+      renderVisualZones();
+    }
+  }
+
+  function dropBlockToZone(ev, targetZone) {
+    ev.preventDefault();
+    if (!draggedBlockId) return;
+    const b = currentLayoutObj.blocks.find(x => x.id === draggedBlockId);
+    if (b) {
+      b.zone = targetZone;
+      renderVisualZones();
+    }
+    draggedBlockId = null;
+  }
+
+  function renderVisualZones() {
+    const preset = document.getElementById('layout_preset').value;
+    const mainCol = document.getElementById('preview-col-main');
+    const sideCol = document.getElementById('preview-col-sidebar');
+    if (preset === '1-col') {
+      mainCol.className = 'col-12';
+      sideCol.className = 'col-12';
+    } else if (preset === '2-col-left-sidebar') {
+      mainCol.className = 'col-md-7 order-md-2';
+      sideCol.className = 'col-md-5 order-md-1';
+    } else {
+      mainCol.className = 'col-md-7';
+      sideCol.className = 'col-md-5';
+    }
+
+    const pageKind = document.getElementById('layout_page_kind').value;
+    const targetEntity = pageKind.startsWith('organization') ? 'organization' : (pageKind.startsWith('department') ? 'department' : 'ticket');
+    const relevantAttrs = allAttrDefs.filter(a => a.entity_kind === targetEntity);
+
+    const mainEl = document.getElementById('zone-main-list');
+    const sideEl = document.getElementById('zone-sidebar-list');
+    mainEl.innerHTML = '';
+    sideEl.innerHTML = '';
+    const blocks = (currentLayoutObj.blocks || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+
+    blocks.forEach((b) => {
+      const card = document.createElement('div');
+      card.className = 'bg-white border rounded-2 p-2 shadow-sm';
+      card.draggable = true;
+      card.style.cursor = 'grab';
+      card.ondragstart = () => { draggedBlockId = b.id; };
+      const isAttrBlock = ['custom_attributes', 'create_attributes', 'org_custom_attributes', 'dept_custom_attributes'].includes(b.id);
+      const selectedFields = (b.options && b.options.fields) || [];
+      let fieldsHtml = '';
+      if (isAttrBlock && relevantAttrs.length) {
+        fieldsHtml = `<div class="mt-2 pt-2 border-top small"><div class="text-muted mb-1">Поля EAV внутри блока (пусто = все):</div>` +
+          relevantAttrs.map(a => `
+            <label class="form-check form-check-inline">
+              <input class="form-check-input" type="checkbox" ${selectedFields.includes(a.code) ? 'checked' : ''}
+                     onchange="toggleBlockField('${b.id}', '${a.code}', this.checked)">
+              <span class="form-check-label">${escHtml(a.label)}</span>
+            </label>
+          `).join('') + `</div>`;
+      }
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <div class="d-flex align-items-center gap-1 flex-grow-1 small">
+            <i class="bi bi-grip-vertical text-muted"></i>
+            <input type="checkbox" class="form-check-input" ${b.visible !== false ? 'checked' : ''}
+                   onchange="toggleBlockVisible('${b.id}', this.checked)" title="Показывать на странице">
+            <input type="text" class="form-control form-control-sm py-0 px-1 fw-semibold" style="max-width:210px;"
+                   value="${escHtml(b.title || b.id)}"
+                   oninput="renameBlock('${b.id}', this.value)" title="Заголовок блока">
+          </div>
+          <div class="btn-group btn-group-sm">
+            <button type="button" class="btn btn-outline-secondary py-0" onclick="moveBlockOrder('${b.id}', -15)" title="Выше">↑</button>
+            <button type="button" class="btn btn-outline-secondary py-0" onclick="moveBlockOrder('${b.id}', 15)" title="Ниже">↓</button>
+            <button type="button" class="btn btn-outline-primary py-0" onclick="swapBlockZone('${b.id}')" title="Перенести в другую колонку">⇄</button>
+          </div>
+        </div>
+        ${fieldsHtml}
+      `;
+      if (b.zone === 'sidebar') sideEl.appendChild(card);
+      else mainEl.appendChild(card);
+    });
+    renderLiveMockup(blocks, preset, relevantAttrs);
+  }
+
+  function renderLiveMockup(blocks, preset, relevantAttrs) {
+    const host = document.getElementById('live-card-mockup');
+    if (!host) return;
+    const visBlocks = blocks.filter(b => b.visible !== false);
+    const mainBlocks = visBlocks.filter(b => b.zone !== 'sidebar');
+    const sideBlocks = visBlocks.filter(b => b.zone === 'sidebar');
+
+    function mockCardHtml(b) {
+      let inner = '<div class="bg-light rounded p-2 text-muted" style="font-size:0.72rem;">Содержимое блока</div>';
+      if (b.id === 'main_info' || b.id === 'create_core') {
+        inner = '<div class="fw-bold small mb-1">#104 Проблема с оборудованием</div><div class="bg-light rounded p-2 text-muted" style="font-size:0.72rem;">Краткое описание обращения...</div>';
+      } else if (['custom_attributes', 'create_attributes', 'org_custom_attributes', 'dept_custom_attributes'].includes(b.id)) {
+        const sel = (b.options && b.options.fields) || [];
+        const showAttrs = sel.length ? relevantAttrs.filter(a => sel.includes(a.code)) : relevantAttrs;
+        inner = showAttrs.length
+          ? '<div class="row g-1">' + showAttrs.map(a => `<div class="col-6"><div class="border rounded px-2 py-1 bg-light" style="font-size:0.7rem;">${escHtml(a.label)}</div></div>`).join('') + '</div>'
+          : '<div class="text-muted" style="font-size:0.72rem;">Дополнительные поля</div>';
+      } else if (b.id === 'comments_chat') {
+        inner = '<div class="bg-primary-subtle rounded p-1 px-2 mb-1" style="font-size:0.7rem;">Инициатор: Подскажите статус?</div><div class="border rounded p-1 text-muted" style="font-size:0.7rem;">Поле ввода комментария...</div>';
+      } else if (b.id === 'metadata_sidebar') {
+        inner = '<div style="font-size:0.7rem;"><span class="badge bg-primary-subtle text-primary">В работе</span> · Отдел: ИТ</div>';
+      }
+      return `<div class="bg-white border rounded-2 p-2 mb-2 shadow-sm"><div class="fw-semibold small mb-1 text-primary">${escHtml(b.title || b.id)}</div>${inner}</div>`;
+    }
+
+    const mainHtml = mainBlocks.map(mockCardHtml).join('') || '<div class="text-muted small">Нет блоков</div>';
+    const sideHtml = sideBlocks.map(mockCardHtml).join('') || '<div class="text-muted small">Нет блоков</div>';
+
+    if (preset === '1-col') {
+      host.innerHTML = `<div>${mainHtml}${sideHtml}</div>`;
+    } else if (preset === '2-col-left-sidebar') {
+      host.innerHTML = `<div class="row g-2"><div class="col-md-5">${sideHtml}</div><div class="col-md-7">${mainHtml}</div></div>`;
+    } else {
+      host.innerHTML = `<div class="row g-2"><div class="col-md-7">${mainHtml}</div><div class="col-md-5">${sideHtml}</div></div>`;
+    }
+  }
+
+  function renameBlock(id, newTitle) {
+    const b = currentLayoutObj.blocks.find(x => x.id === id);
+    if (b) { b.title = newTitle; renderVisualZones(); }
+  }
+  function toggleBlockVisible(id, vis) {
+    const b = currentLayoutObj.blocks.find(x => x.id === id);
+    if (b) { b.visible = vis; renderVisualZones(); }
+  }
+  function moveBlockOrder(id, delta) {
+    const b = currentLayoutObj.blocks.find(x => x.id === id);
+    if (b) { b.order = (b.order || 10) + delta; renderVisualZones(); }
+  }
+  function swapBlockZone(id) {
+    const b = currentLayoutObj.blocks.find(x => x.id === id);
+    if (b) { b.zone = (b.zone === 'sidebar') ? 'main' : 'sidebar'; renderVisualZones(); }
+  }
+  function toggleBlockField(id, code, checked) {
+    const b = currentLayoutObj.blocks.find(x => x.id === id);
+    if (!b) return;
+    b.options = b.options || {};
+    let fields = b.options.fields || [];
+    if (checked && !fields.includes(code)) fields.push(code);
+    if (!checked) fields = fields.filter(c => c !== code);
+    b.options.fields = fields;
+    renderVisualZones();
+  }
+  function syncLayoutJson() {
+    document.getElementById('layout_json_text').value = JSON.stringify(currentLayoutObj);
+  }
+  function resetVisualLayout() {
+    const kind = document.getElementById('layout_page_kind').value;
+    currentLayoutObj = JSON.parse(JSON.stringify(layoutDefaultsMap[kind] || layoutDefaultsMap.ticket_detail));
+    renderVisualZones();
+  }
+  function loadLayout(id, name, kind, typeId, role, jsonObj) {
+    document.getElementById('layout_id').value = id;
+    document.getElementById('layout_name').value = name;
+    document.getElementById('layout_page_kind').value = kind;
+    document.getElementById('layout_type_id').value = typeId;
+    document.getElementById('layout_role').value = role;
+    document.getElementById('layout_preset').value = (jsonObj.grid && jsonObj.grid.preset) || '2-col';
+    currentLayoutObj = jsonObj;
+    renderVisualZones();
+  }
+  renderVisualZones();
+</script>
+
+{% elif tab == 'graph' %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.css">
+<style>
+  #drawflow-canvas {
+    width: 100%;
+    height: 540px;
+    background: #f8fafc;
+    background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+    background-size: 20px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    position: relative;
+  }
+  .drawflow .drawflow-node {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 0.6rem;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    width: 220px;
+    padding: 0;
+  }
+  .drawflow .drawflow-node.selected {
+    background: #ffffff !important;
+    border-color: #2f5bea !important;
+    box-shadow: 0 0 0 3px rgba(47, 91, 234, 0.18);
+  }
+  .df-toolbar { position: absolute; top: 10px; right: 10px; z-index: 5; display: flex; gap: 4px; }
+  .df-node-head { padding: 6px 10px; font-size: 0.78rem; font-weight: 700; border-bottom: 1px solid #eef2f7; border-radius: 0.55rem 0.55rem 0 0; }
+  .df-node-body { padding: 8px 10px; font-size: 0.75rem; }
+</style>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="sd-card p-3 d-flex flex-wrap align-items-center gap-2">
+      <label class="small fw-bold me-1">Граф:</label>
+      <select class="form-select form-select-sm w-auto" onchange="window.location='/admin/builder?tab=graph&graph_id=' + this.value;">
+        {% for g in graphs %}
+          <option value="{{ g.id }}" {% if active_graph and active_graph.id == g.id %}selected{% endif %}>
+            {{ g.name }} ({{ g.graph_kind }})
+          </option>
+        {% endfor %}
+      </select>
+      {% if active_graph_version %}
+        <span class="badge {{ 'bg-success' if active_graph_version.status == 'published' else 'bg-warning text-dark' }}">
+          v{{ active_graph_version.version_number }} · {{ active_graph_version.status }}
+        </span>
+      {% endif %}
+
+      <div class="ms-auto d-flex flex-wrap gap-1">
+        <button type="button" class="btn btn-sm btn-outline-primary" onclick="addNode('widget')">+ Виджет</button>
+        <button type="button" class="btn btn-sm btn-outline-info" onclick="addNode('attribute')">+ Поле EAV</button>
+        <button type="button" class="btn btn-sm btn-outline-warning" onclick="addNode('condition')">+ Условие</button>
+        <button type="button" class="btn btn-sm btn-outline-success" onclick="addNode('state')">+ Статус</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <form method="post" action="/admin/builder/graph/create" class="sd-card p-3 d-flex gap-2">
+      <input type="text" name="name" class="form-control form-control-sm" placeholder="Новый граф..." required>
+      <select name="graph_kind" class="form-select form-select-sm w-auto">
+        <option value="ticket_detail">Карточка</option>
+        <option value="ticket_create">Форма</option>
+        <option value="workflow">Workflow</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-primary">+</button>
+    </form>
+  </div>
+</div>
+
+{% if active_graph %}
+<div class="row g-3">
+  <div class="col-lg-9 position-relative">
+    <div class="df-toolbar">
+      <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="editor.zoom_out()" title="Уменьшить">−</button>
+      <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="editor.zoom_reset()" title="100%">100%</button>
+      <button type="button" class="btn btn-sm btn-light border shadow-sm py-0" onclick="editor.zoom_in()" title="Увеличить">+</button>
+    </div>
+    <div id="drawflow-canvas"></div>
+    {{ block_guide('guideVisualGraph', 'Соедините стрелкой «Условие» → «Поле формы», чтобы скрытое поле появлялось только при выполнении условия (например, при выборе типа «Оборудование»). Выделите любой блок кликом, чтобы настроить его справа или удалить.') }}
+  </div>
+  <div class="col-lg-3">
+    <div class="sd-card p-3">
+      <h6 class="fw-bold small mb-2">Сохранение версии графа</h6>
+      <form method="post" action="/admin/builder/graph/{{ active_graph.id }}/save" id="graphSaveForm">
+        <input type="hidden" name="graph_json_text" id="graph_json_text">
+        <input type="hidden" name="publish" id="graph_publish" value="0">
+        <div class="d-grid gap-2 mb-3">
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="submitGraph(0)">
+            <i class="bi bi-save me-1"></i>Сохранить черновик
+          </button>
+          <button type="button" class="btn btn-sm btn-success" onclick="submitGraph(1)">
+            <i class="bi bi-cloud-upload me-1"></i>Опубликовать версию
+          </button>
+        </div>
+      </form>
+      <hr>
+      <div id="graph-inspector-empty" class="small text-muted">
+        Нажмите на любой блок на схеме слева, чтобы изменить его настройки без кода.
+      </div>
+      <div id="graph-inspector-form" class="d-none small">
+        <div class="fw-bold mb-2 text-primary">Свойства блока</div>
+        <div id="gr-fields-widget" class="d-none">
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Виджет</label>
+            <select id="gr_in_wid" class="form-select form-select-sm" onchange="grApplyInspector()">
+              {% for wk, wm in available_widgets.ticket_detail.items() %}
+                <option value="{{ wk }}">{{ wm.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Заголовок блока</label>
+            <input type="text" id="gr_in_wtitle" class="form-control form-control-sm" oninput="grApplyInspector()">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Колонка</label>
+            <select id="gr_in_wzone" class="form-select form-select-sm" onchange="grApplyInspector()">
+              <option value="main">Основная зона</option>
+              <option value="sidebar">Сайдбар</option>
+            </select>
+          </div>
+        </div>
+        <div id="gr-fields-attribute" class="d-none">
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Дополнительное поле</label>
+            <select id="gr_in_attr" class="form-select form-select-sm" onchange="grApplyInspector()">
+              {% for a in attributes if a.entity_kind == 'ticket' %}
+                <option value="{{ a.code }}">{{ a.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div id="gr-fields-condition" class="d-none">
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Если поле</label>
+            <select id="gr_in_cfield" class="form-select form-select-sm" onchange="grApplyInspector(true)">
+              <option value="ticket_type_code">Тип заявки</option>
+              <option value="priority">Приоритет</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold mb-1">Равно значению</label>
+            <select id="gr_in_cval" class="form-select form-select-sm" onchange="grApplyInspector(false)"></select>
+          </div>
+        </div>
+        <hr class="my-2">
+        <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="grDeleteSelected()">
+          <i class="bi bi-trash me-1"></i>Удалить этот блок
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/drawflow@0.0.60/dist/drawflow.min.js"></script>
+<script>
+  const container = document.getElementById('drawflow-canvas');
+  const editor = new Drawflow(container);
+  editor.reroute = true;
+  editor.start();
+
+  const initialGraph = {{ (active_graph_version.graph_json if active_graph_version else {'nodes': [], 'edges': []})|tojson }};
+  const grWidgetLabels = {
+    {% for pk, wmap in available_widgets.items() %}{% for wk, wm in wmap.items() %}
+      {{ wk|tojson }}: {{ wm.title|tojson }},
+    {% endfor %}{% endfor %}
+  };
+  const grAttrLabels = {
+    {% for a in attributes %}{{ a.code|tojson }}: {{ a.label|tojson }},{% endfor %}
+  };
+  let grSelectedId = null;
+
+  function buildNodeHtml(type, data) {
+    const heads = {
+      widget: ['bg-primary-subtle text-primary', 'Блок страницы'],
+      attribute: ['bg-info-subtle text-info-emphasis', 'Поле формы'],
+      condition: ['bg-warning-subtle text-warning-emphasis', 'Условие (Если)'],
+      state: ['bg-success-subtle text-success', 'Этап / Статус'],
+    };
+    const [cls, label] = heads[type] || ['bg-light text-dark', escHtml(type)];
+    let title = data.title || data.name || 'Блок';
+    let sub = '';
+    if (type === 'widget') {
+      title = data.title || grWidgetLabels[data.widget_id] || 'Виджет';
+      sub = `Зона: ${data.zone === 'sidebar' ? 'Сайдбар' : 'Основная'}`;
+    } else if (type === 'attribute') {
+      title = grAttrLabels[data.code] || data.code || 'Поле';
+      sub = 'Динамическое поле';
+    } else if (type === 'condition') {
+      title = 'Проверка условия';
+      sub = `Если ${escHtml(data.field === 'ticket_type_code' ? 'Тип заявки' : (data.field || 'поле'))} = «${escHtml(data.value || '')}»`;
+    } else if (type === 'state') {
+      sub = 'Этап процесса';
+    }
+    return `<div class="df-node-head ${cls}">${label}</div>` +
+           `<div class="df-node-body"><strong>${escHtml(title)}</strong><br>` +
+           `<span class="text-muted">${escHtml(sub)}</span></div>`;
+  }
+
+  const idMap = {};
+  (initialGraph.nodes || []).forEach((n) => {
+    const dfId = editor.addNode(
+      n.type || 'widget',
+      1, 1,
+      n.x || 80,
+      n.y || 80,
+      n.type || 'widget',
+      { nodeType: n.type || 'widget', data: n.data || {}, permissions: n.permissions || {} },
+      buildNodeHtml(n.type || 'widget', n.data || {})
+    );
+    idMap[String(n.id)] = dfId;
+  });
+
+  (initialGraph.edges || []).forEach((e) => {
+    const src = idMap[String(e.source)];
+    const dst = idMap[String(e.target)];
+    if (src && dst) {
+      try { editor.addConnection(src, dst, 'output_1', 'input_1'); } catch (err) {}
+    }
+  });
+
+  const grCondChoices = {
+    ticket_type_code: [{% for tt in ticket_types %}{ val: {{ tt.code|tojson }}, text: {{ tt.name|tojson }} },{% endfor %}],
+    priority: [{% for p in priorities %}{ val: {{ p|tojson }}, text: {{ priority_labels[p]|tojson }} },{% endfor %}],
+  };
+
+  function grSyncCondChoices(fieldVal, curVal) {
+    const sel = document.getElementById('gr_in_cval');
+    const items = grCondChoices[fieldVal] || [];
+    sel.innerHTML = items.map(i => `<option value="${escHtml(i.val)}">${escHtml(i.text)}</option>`).join('');
+    if (curVal) sel.value = curVal;
+  }
+
+  editor.on('nodeSelected', function(id) {
+    grSelectedId = id;
+    const node = editor.getNodeFromId(id);
+    const type = (node.data && node.data.nodeType) || node.name || 'widget';
+    const data = (node.data && node.data.data) || {};
+    document.getElementById('graph-inspector-empty').classList.add('d-none');
+    document.getElementById('graph-inspector-form').classList.remove('d-none');
+    ['widget', 'attribute', 'condition'].forEach(t => document.getElementById('gr-fields-' + t).classList.add('d-none'));
+    if (type === 'widget') {
+      document.getElementById('gr-fields-widget').classList.remove('d-none');
+      document.getElementById('gr_in_wid').value = data.widget_id || 'main_info';
+      document.getElementById('gr_in_wtitle').value = data.title || '';
+      document.getElementById('gr_in_wzone').value = data.zone || 'main';
+    } else if (type === 'attribute') {
+      document.getElementById('gr-fields-attribute').classList.remove('d-none');
+      document.getElementById('gr_in_attr').value = data.code || '';
+    } else if (type === 'condition') {
+      document.getElementById('gr-fields-condition').classList.remove('d-none');
+      const cf = data.field || 'ticket_type_code';
+      document.getElementById('gr_in_cfield').value = cf;
+      grSyncCondChoices(cf, data.value || '');
+    }
+  });
+
+  function grApplyInspector(fromField) {
+    if (!grSelectedId) return;
+    const node = editor.getNodeFromId(grSelectedId);
+    const type = (node.data && node.data.nodeType) || node.name || 'widget';
+    let data = (node.data && node.data.data) || {};
+    if (type === 'widget') {
+      const wid = document.getElementById('gr_in_wid').value;
+      data = { widget_id: wid, title: document.getElementById('gr_in_wtitle').value || grWidgetLabels[wid] || wid, zone: document.getElementById('gr_in_wzone').value, order: data.order || 50 };
+    } else if (type === 'attribute') {
+      data = { code: document.getElementById('gr_in_attr').value };
+    } else if (type === 'condition') {
+      const cf = document.getElementById('gr_in_cfield').value;
+      if (fromField) grSyncCondChoices(cf, '');
+      data = { field: cf, op: 'eq', value: document.getElementById('gr_in_cval').value };
+    }
+    editor.updateNodeDataFromId(grSelectedId, { nodeType: type, data, permissions: (node.data && node.data.permissions) || {} });
+    const el = document.querySelector('#node-' + grSelectedId + ' .drawflow_content_node');
+    if (el) el.innerHTML = buildNodeHtml(type, data);
+  }
+
+  function addNode(type) {
+    const defaults = {
+      widget: { widget_id: 'custom_attributes', zone: 'main', order: 50, title: 'Дополнительные параметры' },
+      attribute: { code: Object.keys(grAttrLabels)[0] || 'inventory_number' },
+      condition: { field: 'ticket_type_code', op: 'eq', value: 'hardware' },
+      state: { name: 'Новый этап' },
+    };
+    const data = defaults[type] || {};
+    const newId = editor.addNode(
+      type, 1, 1, 160, 140, type,
+      { nodeType: type, data: data, permissions: {} },
+      buildNodeHtml(type, data)
+    );
+    editor.trigger('nodeSelected', newId);
+  }
+
+  function grDeleteSelected() {
+    if (!grSelectedId) return;
+    editor.removeNodeId('node-' + grSelectedId);
+    grSelectedId = null;
+    document.getElementById('graph-inspector-form').classList.add('d-none');
+    document.getElementById('graph-inspector-empty').classList.remove('d-none');
+  }
+
+  function submitGraph(publishFlag) {
+    const exported = editor.export();
+    const rawNodes = (exported.drawflow && exported.drawflow.Home && exported.drawflow.Home.data) || {};
+    const nodes = [];
+    const edges = [];
+    Object.values(rawNodes).forEach((dfNode) => {
+      const d = dfNode.data || {};
+      nodes.push({
+        id: 'n' + dfNode.id,
+        type: d.nodeType || dfNode.name || 'widget',
+        x: Math.round(dfNode.pos_x || 0),
+        y: Math.round(dfNode.pos_y || 0),
+        data: d.data || {},
+        permissions: d.permissions || {},
+      });
+      const outs = (dfNode.outputs && dfNode.outputs.output_1 && dfNode.outputs.output_1.connections) || [];
+      outs.forEach((conn) => {
+        edges.push({
+          id: 'e_' + dfNode.id + '_' + conn.node,
+          source: 'n' + dfNode.id,
+          target: 'n' + conn.node,
+          action: 'show',
+        });
+      });
+    });
+
+    const payload = {
+      grid: initialGraph.grid || { preset: '2-col', columns: 'minmax(0, 2fr) minmax(300px, 1fr)', gap: '1.25rem' },
+      nodes: nodes,
+      edges: edges,
+    };
+    document.getElementById('graph_json_text').value = JSON.stringify(payload);
+    document.getElementById('graph_publish').value = String(publishFlag);
+    document.getElementById('graphSaveForm').submit();
+  }
+</script>
+{% endif %}
+
+{% elif tab == 'permissions' %}
+<div class="sd-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-bold mb-0"><i class="bi bi-briefcase text-primary me-2"></i>Матрица прав по Ролям и Должностям</h6>
+      <div class="small text-muted">Нажмите «Редактировать права», чтобы открыть полную настройку доступа ко всем кнопкам, полям и переменным.</div>
+    </div>
+  </div>
+  <form method="post" action="/admin/builder/permissions/matrix-save">
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle small mb-3">
+        <thead class="table-light">
+          <tr>
+            <th style="min-width:190px;">Роль / Должность</th>
+            <th style="min-width:155px;">Полные права</th>
+            {% for w in matrix_widgets %}
+              <th class="text-center" style="min-width:125px;">{{ w.title }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in role_defs %}
+            <tr>
+              <td><span class="badge bg-primary-subtle text-primary me-1">Роль</span> <strong>{{ r.name }}</strong></td>
+              <td>
+                {% if r.code == 'admin' %}
+                  <span class="badge bg-danger-subtle text-danger"><i class="bi bi-lock-fill me-1"></i>Всегда полные</span>
+                {% else %}
+                  <a href="/admin/builder/permissions/edit?subject_type=role&subject_value={{ r.code }}" class="btn btn-sm btn-outline-primary py-0">
+                    <i class="bi bi-sliders me-1"></i>Редактировать права
+                  </a>
+                {% endif %}
+              </td>
+              {% for w in matrix_widgets %}
+                {% if r.code == 'admin' %}
+                  <td class="text-center text-muted small">Полный доступ</td>
+                {% else %}
+                  {% set cur = matrix_rules_map.get(('role', r.code, 'widget', w.code), '') %}
+                  <td>
+                    <select name="m__role__{{ r.code }}__widget__{{ w.code }}" class="form-select form-select-sm">
+                      <option value="">По умолч.</option>
+                      <option value="hidden" {% if cur == 'hidden' %}selected{% endif %}>Скрыто</option>
+                      <option value="read_only" {% if cur == 'read_only' %}selected{% endif %}>Чтение</option>
+                      <option value="editable" {% if cur == 'editable' %}selected{% endif %}>Редакт.</option>
+                    </select>
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+
+          {% for pos in positions %}
+            <tr>
+              <td><span class="badge bg-info-subtle text-info-emphasis me-1">Должность</span> <strong>{{ pos }}</strong></td>
+              <td>
+                <a href="/admin/builder/permissions/edit?subject_type=position&subject_value={{ pos|urlencode }}" class="btn btn-sm btn-outline-primary py-0">
+                  <i class="bi bi-sliders me-1"></i>Редактировать права
+                </a>
+              </td>
+              {% for w in matrix_widgets %}
+                {% set cur = matrix_rules_map.get(('position', pos, 'widget', w.code), '') %}
+                <td>
+                  <select name="m__position__{{ pos }}__widget__{{ w.code }}" class="form-select form-select-sm">
+                    <option value="">По умолч.</option>
+                    <option value="hidden" {% if cur == 'hidden' %}selected{% endif %}>Скрыто</option>
+                    <option value="read_only" {% if cur == 'read_only' %}selected{% endif %}>Чтение</option>
+                    <option value="editable" {% if cur == 'editable' %}selected{% endif %}>Редакт.</option>
+                  </select>
+                </td>
+              {% endfor %}
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="{{ 2 + matrix_widgets|length }}" class="text-muted text-center py-2">
+                Должности появятся здесь автоматически, как только вы укажете поле «Должность» в карточке сотрудника.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Сохранить матрицу ролей и должностей</button>
+  </form>
+  {{ block_guide('guidePermRoles', 'Быстрая таблица управляет видимостью блоков карточки. Для настройки доступа к конкретным кнопкам, разделам меню и отдельным полям нажмите «Редактировать права» напротив нужной должности или роли.') }}
+</div>
+
+<div class="sd-card p-4 mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h6 class="fw-bold mb-0"><i class="bi bi-people text-primary me-2"></i>Индивидуальная матрица прав всех сотрудников</h6>
+      <div class="small text-muted">Персональные настройки перекрывают права роли и должности.</div>
+    </div>
+  </div>
+  <form method="post" action="/admin/builder/permissions/matrix-save">
+    <div class="table-responsive">
+      <table class="table table-bordered table-sm align-middle small mb-3">
+        <thead class="table-light">
+          <tr>
+            <th style="min-width:200px;">Сотрудник / Пользователь</th>
+            <th style="min-width:155px;">Полные права</th>
+            {% for w in matrix_widgets %}
+              <th class="text-center" style="min-width:125px;">{{ w.title }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in all_users %}
+            <tr>
+              <td>
+                <a href="/users/{{ u.id }}" class="fw-semibold text-decoration-none">{{ u.full_name }}</a>
+                <div class="text-muted" style="font-size:0.75rem;">
+                  {{ u.role_label }}{% if u.position %} · {{ u.position }}{% endif %}
+                </div>
+              </td>
+              <td>
+                {% if u.role == 'admin' %}
+                  <span class="badge bg-danger-subtle text-danger"><i class="bi bi-lock-fill me-1"></i>Защищено</span>
+                {% else %}
+                  <a href="/admin/builder/permissions/edit?subject_type=user&subject_value={{ u.id }}" class="btn btn-sm btn-outline-primary py-0">
+                    <i class="bi bi-sliders me-1"></i>Редактировать права
+                  </a>
+                {% endif %}
+              </td>
+              {% for w in matrix_widgets %}
+                {% if u.role == 'admin' %}
+                  <td class="text-center text-muted small">Полный доступ</td>
+                {% else %}
+                  {% set cur = matrix_rules_map.get(('user', u.id|string, 'widget', w.code), '') %}
+                  <td>
+                    <select name="m__user__{{ u.id }}__widget__{{ w.code }}" class="form-select form-select-sm">
+                      <option value="">По умолч.</option>
+                      <option value="hidden" {% if cur == 'hidden' %}selected{% endif %}>Скрыто</option>
+                      <option value="read_only" {% if cur == 'read_only' %}selected{% endif %}>Чтение</option>
+                      <option value="editable" {% if cur == 'editable' %}selected{% endif %}>Редакт.</option>
+                    </select>
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-save me-1"></i>Сохранить права сотрудников</button>
+  </form>
+  {{ block_guide('guidePermUsers', 'Учётная запись администратора всегда имеет полные права и защищена от случайного отключения. Остальным сотрудникам можно выдавать или отзывать любые права как здесь, так и в их личной карточке.') }}
+</div>
+
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-clock-history text-primary me-2"></i>Статусные и точечные правила (напр. «Закрыта → Только чтение»)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle small mb-0">
+      <thead>
+        <tr><th>Объект</th><th>Кому</th><th>Статус</th><th>Уровень</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for r in access_rules %}
+          <tr>
+            <td class="fw-semibold">{{ target_labels.get(r.target_code, r.target_code) }}</td>
+            <td>
+              {% if r.subject_type == 'position' %}Должность: <strong>{{ r.subject_value }}</strong>
+              {% elif r.subject_type == 'role' %}Роль: <strong>{{ r.subject_value }}</strong>
+              {% elif r.subject_type == 'user' %}Сотрудник: <strong>{{ user_names.get(r.subject_value, r.subject_value) }}</strong>
+              {% elif r.subject_type == 'department' %}Отдел: <strong>{{ dept_names.get(r.subject_value, r.subject_value) }}</strong>
+              {% else %}<strong>Автор заявки</strong>{% endif %}
+            </td>
+            <td>{{ r.workflow_status.name if r.workflow_status else 'Любой' }}</td>
+            <td>
+              <span class="badge {{ 'bg-danger' if r.access_level == 'hidden' else ('bg-warning text-dark' if r.access_level == 'read_only' else 'bg-success-subtle text-success') }}">
+                {% if r.access_level == 'hidden' %}Скрыто{% elif r.access_level == 'read_only' %}Только чтение{% else %}Редактирование{% endif %}
+              </span>
+            </td>
+            <td class="text-end">
+              <form method="post" action="/admin/builder/permissions/{{ r.id }}/delete">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5" class="text-muted">Правил пока нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

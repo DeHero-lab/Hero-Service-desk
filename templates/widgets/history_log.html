@@ -1,0 +1,19 @@
+<div class="sd-card p-4">
+  <h6 class="fw-bold mb-3">
+    <i class="bi {{ block.icon }} text-primary me-2"></i>{{ block.title }}
+  </h6>
+  {% if ticket.logs %}
+    <div class="timeline">
+      {% for log in ticket.logs|reverse %}
+        <div class="timeline-item">
+          <div class="small fw-semibold">{{ log.action }}</div>
+          <div class="text-muted" style="font-size: 0.78rem;">
+            {{ log.user.full_name if log.user else 'Система (Workflow)' }} · {{ log.created_at|dt }}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="text-muted small">История изменений пока пуста.</div>
+  {% endif %}
+</div>
